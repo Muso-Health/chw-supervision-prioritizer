@@ -6,7 +6,7 @@ import pytest
 from prioritizer.application.errors import InputsUnavailable
 from prioritizer.domain.inputs import Month
 from prioritizer.infrastructure.inputs.bigquery_reader import BigQueryInputsReader
-from tests.prioritizer.infrastructure.inputs.test_records import record
+from tests.prioritizer.infrastructure.inputs.test_records import CANONICAL, record
 
 
 class RecordingRunner:
@@ -47,3 +47,20 @@ async def test_a_query_failure_is_unavailable() -> None:
     reader = BigQueryInputsReader(failing, table="p.d.t")
     with pytest.raises(InputsUnavailable):
         await reader.read("c10_site_uuid", "x", Month(2026, 4).window(1))
+
+
+async def test_selects_the_canonical_columns_in_order() -> None:
+    runner = RecordingRunner([record(country="rci")])
+    reader = BigQueryInputsReader(runner, table="p.d.t")
+
+    rows = await reader.read("c10_site_uuid", "site1", Month(2026, 4).window(1))
+
+    select = runner.calls[0][0].split("\n")[0]
+    assert select == f"SELECT {', '.join(CANONICAL)}"
+    assert rows[0].placement.country == "rci"
+
+
+async def test_a_malformed_row_is_unavailable() -> None:
+    reader = BigQueryInputsReader(RecordingRunner([record(country=None)]), table="p.d.t")
+    with pytest.raises(InputsUnavailable, match="country"):
+        await reader.read("c10_site_uuid", "site1", Month(2026, 4).window(1))

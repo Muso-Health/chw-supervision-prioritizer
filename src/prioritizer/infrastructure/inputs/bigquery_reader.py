@@ -11,8 +11,8 @@ QueryRunner = Callable[[str, Mapping[str, Any]], Iterable[Mapping[str, Any]]]
 
 
 class BigQueryInputsReader:
-    """Reads `chw_priority_inputs` (grain month x c40_chw). A recomputed month keeps its
-    latest computed_at row."""
+    """Reads the inputs fact table (grain month x c40_chw). A recomputed month keeps its latest
+    computed_at row; a row missing a required column makes the read unavailable."""
 
     def __init__(self, run_query: QueryRunner, *, table: str) -> None:
         self._run_query = run_query
@@ -40,7 +40,10 @@ class BigQueryInputsReader:
             records = await asyncio.to_thread(lambda: list(self._run_query(sql, params)))
         except Exception as exc:
             raise InputsUnavailable(f"BigQuery read failed: {type(exc).__name__}") from exc
-        return [row_from_record(r) for r in records]
+        try:
+            return [row_from_record(r) for r in records]
+        except ValueError as exc:
+            raise InputsUnavailable(f"malformed input row: {exc}") from exc
 
 
 def bigquery_query_runner(project: str) -> QueryRunner:

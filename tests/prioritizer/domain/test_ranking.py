@@ -10,7 +10,9 @@ M = Month(2026, 4)
 
 
 def place(area: str) -> ChwPlacement:
-    return ChwPlacement("a", None, None, area, f"Area {area}", None, None, "h", None, "site", None)
+    return ChwPlacement(
+        "a", None, None, area, f"Area {area}", None, None, "h", None, "site", None, "mali"
+    )
 
 
 def row(chw: str, area: str = "s1", month: Month = M, **values: float | None) -> ChwMonth:
@@ -61,6 +63,13 @@ def test_ranks_by_priority_within_each_supervisor_area() -> None:
     assert ranking[0].priority_score == pytest.approx(0.7)
     assert ranking[0].chw_name == "CHW b"
     assert ranking[0].ranking_unit_name == "Area s1"
+
+
+def test_each_ranked_chw_carries_its_hierarchy() -> None:
+    ranking = rank_pool(config(), [row("a", "s2", i1=0.5, i2=0.5)], M, NAIVE)
+
+    assert ranking[0].placement == place("s2")
+    assert ranking[0].placement.country == "mali"
 
 
 def test_ties_rank_by_chw_id() -> None:

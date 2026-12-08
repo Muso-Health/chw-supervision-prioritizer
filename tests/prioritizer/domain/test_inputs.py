@@ -40,6 +40,7 @@ def placement() -> ChwPlacement:
         health_area_name="Health area 1",
         site_uuid="site1",
         site_name="Site 1",
+        country="mali",
     )
 
 

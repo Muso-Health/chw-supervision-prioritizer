@@ -7,7 +7,7 @@ from prioritizer.domain.inputs import ChwMonth, ChwPlacement, Month
 from prioritizer.domain.scoring.components import component_ns
 
 M = Month(2026, 4)
-PLACE = ChwPlacement("a", None, None, "s", None, None, None, "h", None, "site", None)
+PLACE = ChwPlacement("a", None, None, "s", None, None, None, "h", None, "site", None, "mali")
 
 
 def row(chw: str, month: Month = M, **values: float | None) -> ChwMonth:

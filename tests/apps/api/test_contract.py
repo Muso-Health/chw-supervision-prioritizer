@@ -98,6 +98,31 @@ async def test_ranks_restart_within_each_supervisor_area() -> None:
     assert all(ranks == list(range(1, len(ranks) + 1)) for ranks in by_unit.values())
 
 
+async def test_each_ranked_chw_carries_its_hierarchy_top_down() -> None:
+    async with client() as http:
+        body = (await http.post("/v1/prioritize", json={"pool_id": SITE, "month": MONTH})).json()
+
+    for item in body["ranking"]:
+        hierarchy = item["hierarchy"]
+        assert list(hierarchy) == [
+            "country",
+            "c10_site_uuid",
+            "c10_site_name",
+            "c20_health_area_uuid",
+            "c20_health_area_name",
+            "c30_supervisor_area_uuid",
+            "c30_supervisor_area_name",
+            "c30_supervisor_uuid",
+            "c30_supervisor_name",
+            "cscom_area",
+            "c40_chw_area_uuid",
+            "c40_chw_area_name",
+        ]
+        assert hierarchy["country"] in ("mali", "rci")
+        assert hierarchy["c10_site_uuid"] == SITE
+        assert hierarchy["c30_supervisor_area_uuid"] == item["ranking_unit"]["id"]
+
+
 async def test_schema_endpoint_serves_the_committed_files() -> None:
     async with client() as http:
         response = await http.get("/schema")

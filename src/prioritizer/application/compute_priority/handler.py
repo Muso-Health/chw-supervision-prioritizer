@@ -2,6 +2,7 @@ from prioritizer.application.active_config import load_config
 from prioritizer.application.compute_priority.command import PrioritizeCommand
 from prioritizer.application.compute_priority.response import (
     ContributionView,
+    HierarchyView,
     PrioritizeResponse,
     RankedChwView,
 )
@@ -107,4 +108,18 @@ def _view(r: RankedChw) -> RankedChwView:
             for c in r.contributions
         ),
         absent_criteria=r.absent_criteria,
+        hierarchy=HierarchyView(
+            country=r.placement.country,
+            c10_site_uuid=r.placement.site_uuid,
+            c10_site_name=r.placement.site_name,
+            c20_health_area_uuid=r.placement.health_area_uuid,
+            c20_health_area_name=r.placement.health_area_name,
+            c30_supervisor_area_uuid=r.placement.supervisor_area_uuid,
+            c30_supervisor_area_name=r.placement.supervisor_area_name,
+            c30_supervisor_uuid=r.placement.supervisor_uuid,
+            c30_supervisor_name=r.placement.supervisor_name,
+            cscom_area=r.placement.cscom_area,
+            c40_chw_area_uuid=r.placement.chw_area_uuid,
+            c40_chw_area_name=r.placement.chw_area_name,
+        ),
     )

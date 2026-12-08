@@ -54,6 +54,21 @@ class RankingUnitOut(BaseModel):
     name: str | None
 
 
+class HierarchyOut(BaseModel):
+    country: str
+    c10_site_uuid: str
+    c10_site_name: str | None
+    c20_health_area_uuid: str
+    c20_health_area_name: str | None
+    c30_supervisor_area_uuid: str
+    c30_supervisor_area_name: str | None
+    c30_supervisor_uuid: str | None
+    c30_supervisor_name: str | None
+    cscom_area: str | None
+    c40_chw_area_uuid: str | None
+    c40_chw_area_name: str | None
+
+
 class RankedChwOut(BaseModel):
     chw_id: str
     chw_name: str | None
@@ -63,6 +78,7 @@ class RankedChwOut(BaseModel):
     flags: list[str]
     contributions: list[ContributionOut]
     absent_criteria: list[str]
+    hierarchy: HierarchyOut
 
 
 class PrioritizeOut(BaseModel):

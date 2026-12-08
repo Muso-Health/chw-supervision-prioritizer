@@ -13,8 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from prioritizer.domain.inputs import Month
-from prioritizer.infrastructure.inputs.records import record_from_row
-from prioritizer.infrastructure.inputs.synthetic import generate_rows
+from prioritizer.infrastructure.inputs.synthetic import generate_rows, synthetic_records
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -25,7 +24,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, help="output file (default: stdout)")
     args = parser.parse_args(argv)
     rows = generate_rows(seed=args.seed, end=Month.parse(args.end_month), months=args.months)
-    text = json.dumps([record_from_row(r) for r in rows], indent=1)
+    text = json.dumps(synthetic_records(rows), indent=1)
     if args.out is None:
         print(text)
     else:

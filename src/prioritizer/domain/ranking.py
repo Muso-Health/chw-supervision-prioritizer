@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from prioritizer.domain.config import PredictorModel, PredictorSpec, PrioritizerConfig
 from prioritizer.domain.forecasting import MIN_HISTORY, build_predictor, forecast
-from prioritizer.domain.inputs import ChwMonth, Month
+from prioritizer.domain.inputs import ChwMonth, ChwPlacement, Month
 from prioritizer.domain.scoring.components import ComponentValue, component_ns
 from prioritizer.domain.scoring.composite import ComponentScore, Contribution, compose
 
@@ -24,6 +24,7 @@ class RankedChw:
     flags: tuple[str, ...]
     contributions: tuple[Contribution, ...]
     absent_criteria: tuple[str, ...]
+    placement: ChwPlacement
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +120,7 @@ def _rank(scored: list[_Scored]) -> tuple[RankedChw, ...]:
                 flags=s.flags,
                 contributions=s.contributions,
                 absent_criteria=s.absent_criteria,
+                placement=s.row.placement,
             )
             for position, s in enumerate(ordered, start=1)
         )

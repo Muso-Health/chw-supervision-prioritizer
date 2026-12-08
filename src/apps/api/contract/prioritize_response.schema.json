@@ -46,7 +46,8 @@
         "priority_score",
         "flags",
         "contributions",
-        "absent_criteria"
+        "absent_criteria",
+        "hierarchy"
       ],
       "properties": {
         "chw_id": {"type": "string"},
@@ -68,7 +69,41 @@
           "items": {"enum": ["short_history_fallback", "partial_data", "no_data"]}
         },
         "contributions": {"type": "array", "items": {"$ref": "#/$defs/contribution"}},
-        "absent_criteria": {"type": "array", "items": {"type": "string"}}
+        "absent_criteria": {"type": "array", "items": {"type": "string"}},
+        "hierarchy": {"$ref": "#/$defs/hierarchy"}
+      }
+    },
+    "hierarchy": {
+      "type": "object",
+      "description": "Where the CHW sits, top down, named after the inputs table columns.",
+      "additionalProperties": false,
+      "required": [
+        "country",
+        "c10_site_uuid",
+        "c10_site_name",
+        "c20_health_area_uuid",
+        "c20_health_area_name",
+        "c30_supervisor_area_uuid",
+        "c30_supervisor_area_name",
+        "c30_supervisor_uuid",
+        "c30_supervisor_name",
+        "cscom_area",
+        "c40_chw_area_uuid",
+        "c40_chw_area_name"
+      ],
+      "properties": {
+        "country": {"type": "string", "description": "e.g. mali, rci"},
+        "c10_site_uuid": {"type": "string"},
+        "c10_site_name": {"type": ["string", "null"]},
+        "c20_health_area_uuid": {"type": "string"},
+        "c20_health_area_name": {"type": ["string", "null"]},
+        "c30_supervisor_area_uuid": {"type": "string"},
+        "c30_supervisor_area_name": {"type": ["string", "null"]},
+        "c30_supervisor_uuid": {"type": ["string", "null"]},
+        "c30_supervisor_name": {"type": ["string", "null"]},
+        "cscom_area": {"type": ["string", "null"]},
+        "c40_chw_area_uuid": {"type": ["string", "null"]},
+        "c40_chw_area_name": {"type": ["string", "null"]}
       }
     },
     "contribution": {

@@ -46,7 +46,7 @@ class Month:
 
 @dataclass(frozen=True, slots=True)
 class ChwPlacement:
-    chw_area_uuid: str
+    chw_area_uuid: str | None
     chw_area_name: str | None
     cscom_area: str | None
     supervisor_area_uuid: str
@@ -57,6 +57,7 @@ class ChwPlacement:
     health_area_name: str | None
     site_uuid: str
     site_name: str | None
+    country: str
 
 
 _LEVELS = {

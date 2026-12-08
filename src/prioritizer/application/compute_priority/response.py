@@ -15,6 +15,24 @@ class ContributionView:
 
 
 @dataclass(frozen=True, slots=True)
+class HierarchyView:
+    """Where the CHW sits, top down, named after the columns of the inputs table."""
+
+    country: str
+    c10_site_uuid: str
+    c10_site_name: str | None
+    c20_health_area_uuid: str
+    c20_health_area_name: str | None
+    c30_supervisor_area_uuid: str
+    c30_supervisor_area_name: str | None
+    c30_supervisor_uuid: str | None
+    c30_supervisor_name: str | None
+    cscom_area: str | None
+    c40_chw_area_uuid: str | None
+    c40_chw_area_name: str | None
+
+
+@dataclass(frozen=True, slots=True)
 class RankedChwView:
     chw_id: str
     chw_name: str | None
@@ -25,6 +43,7 @@ class RankedChwView:
     flags: tuple[str, ...]
     contributions: tuple[ContributionView, ...]
     absent_criteria: tuple[str, ...]
+    hierarchy: HierarchyView
 
 
 @dataclass(frozen=True, slots=True)

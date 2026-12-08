@@ -1,10 +1,10 @@
-from datetime import date
+from datetime import UTC, date, datetime
 from typing import Any
 
 import pytest
 
 from prioritizer.domain.inputs import Month
-from prioritizer.infrastructure.inputs.records import record_from_row, row_from_record
+from prioritizer.infrastructure.inputs.records import COLUMNS, record_from_row, row_from_record
 
 
 def record(**overrides: Any) -> dict[str, Any]:
@@ -23,6 +23,7 @@ def record(**overrides: Any) -> dict[str, Any]:
         "c20_health_area_name": "Health area 1",
         "c10_site_uuid": "site1",
         "c10_site_name": "Site 1",
+        "country": "mali",
         "definition_created_at": "2026-01-01T00:00:00Z",
         "computed_at": "2026-05-02T00:00:00Z",
     }
@@ -53,7 +54,69 @@ def test_rejects_a_non_numeric_value() -> None:
         row_from_record(record(i2="many"))
 
 
+CANONICAL = (
+    "month",
+    "c40_chw_area_uuid",
+    "c40_chw_area_name",
+    "cscom_area",
+    "c40_chw_id",
+    "c40_chw_name",
+    "c30_supervisor_area_uuid",
+    "c30_supervisor_area_name",
+    "c30_supervisor_uuid",
+    "c30_supervisor_name",
+    "c20_health_area_uuid",
+    "c20_health_area_name",
+    "c10_site_uuid",
+    "c10_site_name",
+    "country",
+    "definition_created_at",
+    *(f"i{n}" for n in range(1, 17)),
+    "computed_at",
+)
+STAMPS = {
+    "definition_created_at": datetime(2026, 1, 1, tzinfo=UTC),
+    "computed_at": datetime(2026, 5, 1, 2, tzinfo=UTC),
+}
+
+
+def test_the_columns_follow_the_canonical_order() -> None:
+    assert COLUMNS == CANONICAL
+
+
+def test_carries_the_country() -> None:
+    assert row_from_record(record(country="rci")).placement.country == "rci"
+
+
+@pytest.mark.parametrize("column", ["country", "c40_chw_id", "month"])
+def test_rejects_a_missing_not_null_column(column: str) -> None:
+    with pytest.raises(ValueError, match=column):
+        row_from_record(record(**{column: None}))
+
+
+@pytest.mark.parametrize(
+    "column", ["c10_site_uuid", "c20_health_area_uuid", "c30_supervisor_area_uuid"]
+)
+def test_rejects_a_row_without_a_pool_or_ranking_level(column: str) -> None:
+    with pytest.raises(ValueError, match=column):
+        row_from_record(record(**{column: None}))
+
+
+def test_a_missing_chw_area_stays_missing() -> None:
+    assert row_from_record(record(c40_chw_area_uuid=None)).placement.chw_area_uuid is None
+
+
 def test_round_trips_through_a_record() -> None:
     row = row_from_record(record())
 
-    assert row_from_record(record_from_row(row)) == row
+    assert row_from_record(record_from_row(row, **STAMPS)) == row
+
+
+def test_writes_every_column_in_order_with_a_date_month_and_timestamps() -> None:
+    written = record_from_row(row_from_record(record()), **STAMPS)
+
+    assert tuple(written) == CANONICAL
+    assert written["month"] == "2026-04-01"
+    assert written["country"] == "mali"
+    assert written["definition_created_at"] == "2026-01-01 00:00:00+00:00"
+    assert written["computed_at"] == "2026-05-01 02:00:00+00:00"

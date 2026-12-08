@@ -9,8 +9,7 @@ from prioritizer.domain.inputs import Month
 from prioritizer.infrastructure.config.catalog_provider import CatalogConfigProvider
 from prioritizer.infrastructure.config.file_provider import FileConfigProvider
 from prioritizer.infrastructure.inputs.fake_reader import FakeInputsReader
-from prioritizer.infrastructure.inputs.records import record_from_row
-from prioritizer.infrastructure.inputs.synthetic import generate_rows
+from prioritizer.infrastructure.inputs.synthetic import generate_rows, synthetic_records
 
 
 def test_defaults_wire_the_file_config_and_the_synthetic_inputs() -> None:
@@ -34,7 +33,7 @@ def test_catalog_settings_wire_the_catalog_provider() -> None:
 async def test_a_seed_file_feeds_the_fake_reader(tmp_path: Path) -> None:
     rows = generate_rows(seed=11, end=Month(2026, 2), months=2)
     path = tmp_path / "rows.json"
-    path.write_text(json.dumps([record_from_row(r) for r in rows]))
+    path.write_text(json.dumps(synthetic_records(rows)))
 
     container = Container.from_settings(Settings(fake_inputs_path=path))
     read = await container.inputs_reader.read(

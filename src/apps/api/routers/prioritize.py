@@ -1,5 +1,6 @@
 import hmac
 import json
+from dataclasses import asdict
 from typing import Any
 
 from fastapi import APIRouter, Request, Response, status
@@ -10,6 +11,7 @@ from apps.api.dependencies import ContainerDep
 from apps.api.errors import ApiError, ErrorCode
 from apps.api.schemas.prioritize import (
     ContributionOut,
+    HierarchyOut,
     PoolOut,
     PrioritizeOut,
     PrioritizeRequest,
@@ -155,6 +157,7 @@ def _out(response: PrioritizeResponse) -> PrioritizeOut:
                     for c in r.contributions
                 ],
                 absent_criteria=list(r.absent_criteria),
+                hierarchy=HierarchyOut(**asdict(r.hierarchy)),
             )
             for r in response.ranking
         ],

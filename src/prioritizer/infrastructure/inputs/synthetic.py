@@ -4,8 +4,15 @@ drawn around it, so the components agree more often than not."""
 
 import random
 import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
 
 from prioritizer.domain.inputs import ChwMonth, ChwPlacement, Month
+from prioritizer.infrastructure.inputs.records import record_from_row
+
+COUNTRIES = ("mali", "rci")
+DEFINITION_CREATED_AT = datetime(2025, 1, 1, tzinfo=UTC)
 
 _NAMESPACE = uuid.UUID("6f1c2a1e-3b7d-4e55-9b0a-0c8d1e2f3a4b")
 
@@ -56,7 +63,9 @@ def generate_rows(
     health_areas_per_site: int = 2,
     supervisor_areas_per_health_area: int = 2,
     chws_per_supervisor_area: int = 5,
+    countries: Sequence[str] = COUNTRIES,
 ) -> list[ChwMonth]:
+    """Site s belongs to countries[(s - 1) % len(countries)]: by default mali, rci, mali..."""
     rng = random.Random(seed)
     window = end.window(months)
     rows: list[ChwMonth] = []
@@ -78,6 +87,7 @@ def generate_rows(
                         health_area_name=f"Health area {s}-{h}",
                         site_uuid=_uuid(seed, "site", s),
                         site_name=f"Site {s}",
+                        country=countries[(s - 1) % len(countries)],
                     )
                     chw_id = _uuid(seed, "chw", chw_number)
                     joined = rng.choice(window[-2:]) if rng.random() < 0.15 else window[0]
@@ -98,3 +108,19 @@ def generate_rows(
                         )
                         months_since_exam += 1
     return rows
+
+
+def computed_at(month: Month) -> datetime:
+    """When the synthetic pipeline computed `month`: 02:00 UTC on the first of the next month."""
+    following = month.minus(-1)
+    return datetime(following.year, following.month, 1, 2, tzinfo=UTC)
+
+
+def synthetic_records(rows: Sequence[ChwMonth]) -> list[dict[str, Any]]:
+    """The rows as records of the fact table, with deterministic timestamps."""
+    return [
+        record_from_row(
+            r, definition_created_at=DEFINITION_CREATED_AT, computed_at=computed_at(r.month)
+        )
+        for r in rows
+    ]

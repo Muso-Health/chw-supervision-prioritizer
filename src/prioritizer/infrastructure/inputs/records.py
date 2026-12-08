@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from prioritizer.domain.config import SLOTS
@@ -7,11 +7,11 @@ from prioritizer.domain.inputs import ChwMonth, ChwPlacement, Month
 
 COLUMNS = (
     "month",
-    "c40_chw_id",
-    "c40_chw_name",
     "c40_chw_area_uuid",
     "c40_chw_area_name",
     "cscom_area",
+    "c40_chw_id",
+    "c40_chw_name",
     "c30_supervisor_area_uuid",
     "c30_supervisor_area_name",
     "c30_supervisor_uuid",
@@ -20,10 +20,18 @@ COLUMNS = (
     "c20_health_area_name",
     "c10_site_uuid",
     "c10_site_name",
+    "country",
     "definition_created_at",
     *SLOTS,
     "computed_at",
 )
+
+
+def _required(record: Mapping[str, Any], column: str) -> Any:
+    raw = record.get(column)
+    if raw is None:
+        raise ValueError(f"{column}: missing")
+    return raw
 
 
 def _month(raw: Any) -> Month:
@@ -46,36 +54,46 @@ def _number(slot: str, raw: Any) -> float | None:
 
 
 def row_from_record(record: Mapping[str, Any]) -> ChwMonth:
+    """A row of the fact table. The NOT NULL columns and the hierarchy levels used as pool or
+    ranking unit must be present; ValueError names the offending column."""
     return ChwMonth(
-        month=_month(record["month"]),
-        chw_id=str(record["c40_chw_id"]),
+        month=_month(_required(record, "month")),
+        chw_id=str(_required(record, "c40_chw_id")),
         chw_name=_optional(record.get("c40_chw_name")),
         placement=ChwPlacement(
-            chw_area_uuid=str(record["c40_chw_area_uuid"]),
+            chw_area_uuid=_optional(record.get("c40_chw_area_uuid")),
             chw_area_name=_optional(record.get("c40_chw_area_name")),
             cscom_area=_optional(record.get("cscom_area")),
-            supervisor_area_uuid=str(record["c30_supervisor_area_uuid"]),
+            supervisor_area_uuid=str(_required(record, "c30_supervisor_area_uuid")),
             supervisor_area_name=_optional(record.get("c30_supervisor_area_name")),
             supervisor_uuid=_optional(record.get("c30_supervisor_uuid")),
             supervisor_name=_optional(record.get("c30_supervisor_name")),
-            health_area_uuid=str(record["c20_health_area_uuid"]),
+            health_area_uuid=str(_required(record, "c20_health_area_uuid")),
             health_area_name=_optional(record.get("c20_health_area_name")),
-            site_uuid=str(record["c10_site_uuid"]),
+            site_uuid=str(_required(record, "c10_site_uuid")),
             site_name=_optional(record.get("c10_site_name")),
+            country=str(_required(record, "country")),
         ),
         values={slot: _number(slot, record.get(slot)) for slot in SLOTS},
     )
 
 
-def record_from_row(row: ChwMonth) -> dict[str, Any]:
+def _timestamp(value: datetime) -> str:
+    return value.isoformat(sep=" ")
+
+
+def record_from_row(
+    row: ChwMonth, *, definition_created_at: datetime, computed_at: datetime
+) -> dict[str, Any]:
+    """Every column of the fact table, in its order; month as a DATE, timestamps with offset."""
     p = row.placement
     return {
-        "month": str(row.month),
-        "c40_chw_id": row.chw_id,
-        "c40_chw_name": row.chw_name,
+        "month": f"{row.month}-01",
         "c40_chw_area_uuid": p.chw_area_uuid,
         "c40_chw_area_name": p.chw_area_name,
         "cscom_area": p.cscom_area,
+        "c40_chw_id": row.chw_id,
+        "c40_chw_name": row.chw_name,
         "c30_supervisor_area_uuid": p.supervisor_area_uuid,
         "c30_supervisor_area_name": p.supervisor_area_name,
         "c30_supervisor_uuid": p.supervisor_uuid,
@@ -84,5 +102,8 @@ def record_from_row(row: ChwMonth) -> dict[str, Any]:
         "c20_health_area_name": p.health_area_name,
         "c10_site_uuid": p.site_uuid,
         "c10_site_name": p.site_name,
+        "country": p.country,
+        "definition_created_at": _timestamp(definition_created_at),
         **{slot: row.value(slot) for slot in SLOTS},
+        "computed_at": _timestamp(computed_at),
     }

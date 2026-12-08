@@ -41,7 +41,9 @@ CONFIG = PrioritizerConfig.from_mapping(
 
 
 def row(chw: str, month: Month = M, site: str = "site1", **values: float | None) -> ChwMonth:
-    placement = ChwPlacement("a", None, None, "s1", "Area 1", None, None, "h", None, site, None)
+    placement = ChwPlacement(
+        "a", None, None, "s1", "Area 1", None, None, "h", None, site, None, "rci"
+    )
     return ChwMonth(month, chw, None, placement, values)
 
 
@@ -90,6 +92,21 @@ async def test_ranks_the_pool_of_the_month_and_echoes_the_query() -> None:
     assert response.generated_at == NOW
     assert [r.chw_id for r in response.ranking] == ["b", "a"]
     assert response.ranking[0].contributions[0].indicator_id in ("ind-1", "ind-2")
+
+
+async def test_each_ranked_chw_carries_its_hierarchy_and_country() -> None:
+    compute, _ = handler([row("a", i1=0.2, i2=0.4)])
+
+    hierarchy = (
+        (await compute(PrioritizeCommand(pool_id="site1", month="2026-04"))).ranking[0].hierarchy
+    )
+
+    assert hierarchy.country == "rci"
+    assert hierarchy.c10_site_uuid == "site1"
+    assert hierarchy.c20_health_area_uuid == "h"
+    assert hierarchy.c30_supervisor_area_uuid == "s1"
+    assert hierarchy.c30_supervisor_area_name == "Area 1"
+    assert hierarchy.c40_chw_area_uuid == "a"
 
 
 async def test_the_model_can_be_overridden_per_request() -> None:

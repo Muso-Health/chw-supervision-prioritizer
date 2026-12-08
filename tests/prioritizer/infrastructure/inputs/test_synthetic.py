@@ -48,3 +48,18 @@ def test_values_are_plausible() -> None:
     assert any(r.value("i7") is None for r in rows)
     assert any(r.value("i9") == 0 for r in rows)
     assert all(r.value(f"i{n}") is not None for r in rows for n in (2, 3, 4, 10, 11, 12))
+
+
+def test_each_site_belongs_to_one_country_with_a_mix_of_mali_and_rci() -> None:
+    countries: dict[str, set[str]] = defaultdict(set)
+    for row in generate_rows(seed=7, end=END):
+        countries[row.placement.site_uuid].add(row.placement.country)
+
+    assert all(len(c) == 1 for c in countries.values())
+    assert set().union(*countries.values()) == {"mali", "rci"}
+
+
+def test_the_countries_can_be_chosen() -> None:
+    rows = generate_rows(seed=7, end=END, countries=("mali",))
+
+    assert {r.placement.country for r in rows} == {"mali"}
