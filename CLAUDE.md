@@ -158,7 +158,10 @@ config.container  ->  everything (the composition root)
 
 - One bounded context. No persistence until persistent state appears. No feature beyond the
   task; record unspecified choices in the design doc (`docs/design/prioritizer-design.md`,
-  section Defaults) and the backlog (`docs/backlog.xlsx`, guarded by `tests/test_docs.py`).
+  section Defaults) and the backlog, guarded by `tests/test_docs.py`. Two backlogs, each stating
+  its scope in row 1: `docs/backlog.xlsx` for the service itself (build, deploy, catalog
+  registration, service config); `docs/backlog-real-data.xlsx` for running it on real data
+  (input pipeline, indicator bindings, weights, predictor and pool tuning).
 
 ## Git
 

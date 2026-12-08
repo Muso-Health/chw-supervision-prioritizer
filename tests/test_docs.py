@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from openpyxl import load_workbook
 
 from prioritizer.infrastructure.inputs.bigquery_table import create_table_ddl
@@ -7,13 +8,56 @@ from prioritizer.infrastructure.inputs.bigquery_table import create_table_ddl
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_the_backlog_has_its_columns_and_the_open_decisions() -> None:
-    sheet = load_workbook(ROOT / "docs/backlog.xlsx").active
-    rows = list(sheet.iter_rows(values_only=True))
+SERVICE_BACKLOG = "docs/backlog.xlsx"
+DATA_BACKLOG = "docs/backlog-real-data.xlsx"
+HEADER = ("id", "phase", "task", "priority", "status")
+MOVED = {
+    "P8-01": "high",
+    "P6-04": "medium",
+    "P6-01": "high",
+    "P6-02": "high",
+    "P6-03": "high",
+    "P6-06": "medium",
+}
 
-    assert rows[0] == ("id", "phase", "task", "priority", "status")
-    assert {r[4] for r in rows[1:]} == {"done", "pending"}
-    pending = {str(r[2]).lower() for r in rows[1:] if r[4] == "pending"}
+
+def sheet_rows(name: str) -> list[tuple[object, ...]]:
+    return list(load_workbook(ROOT / name).active.iter_rows(values_only=True))
+
+
+def items(*names: str) -> list[tuple[object, ...]]:
+    """Backlog items (below the scope line and the header) of the given files, both by default."""
+    files = names or (SERVICE_BACKLOG, DATA_BACKLOG)
+    return [row for name in files for row in sheet_rows(name)[2:]]
+
+
+@pytest.mark.parametrize(
+    ("name", "scope"),
+    [(SERVICE_BACKLOG, "the prioritizer service itself"), (DATA_BACKLOG, "on real data")],
+)
+def test_each_backlog_states_its_scope_then_its_columns(name: str, scope: str) -> None:
+    rows = sheet_rows(name)
+
+    assert scope in str(rows[0][0]).lower()
+    assert all(cell is None for cell in rows[0][1:])
+    assert rows[1] == HEADER
+    assert {r[4] for r in rows[2:]} <= {"done", "pending"}
+    assert all(r[0] and r[2] and r[3] in {"high", "medium", "low"} for r in rows[2:])
+
+
+def test_the_real_data_items_moved_with_their_priority() -> None:
+    data = {r[0]: r for r in items(DATA_BACKLOG)}
+    service = {r[0] for r in items(SERVICE_BACKLOG)}
+
+    for item_id, priority in MOVED.items():
+        assert item_id not in service
+        assert data[item_id][3] == priority
+        assert data[item_id][4] == "pending"
+    assert set(data) == set(MOVED)
+
+
+def test_the_backlogs_hold_the_open_decisions() -> None:
+    pending = {str(r[2]).lower() for r in items() if r[4] == "pending"}
     for task in (
         "define weights with clinical/meal",
         "choose predictor by backtest",
@@ -21,6 +65,12 @@ def test_the_backlog_has_its_columns_and_the_open_decisions() -> None:
         "config editing ui in the catalog",
     ):
         assert task in pending
+
+
+def test_claude_md_says_where_each_kind_of_item_goes() -> None:
+    claude = (ROOT / "CLAUDE.md").read_text()
+    assert SERVICE_BACKLOG in claude
+    assert DATA_BACKLOG in claude
 
 
 def test_the_design_doc_covers_its_sections() -> None:
@@ -69,8 +119,7 @@ def test_the_design_doc_documents_the_exact_table_ddl() -> None:
 
 
 def test_the_backlog_records_country_the_table_name_and_the_export() -> None:
-    sheet = load_workbook(ROOT / "docs/backlog.xlsx").active
-    rows = list(sheet.iter_rows(values_only=True))[1:]
+    rows = items()
     done = " | ".join(str(r[2]).lower() for r in rows if r[4] == "done")
     pending = " | ".join(str(r[2]).lower() for r in rows if r[4] == "pending")
 
@@ -87,7 +136,7 @@ def test_the_missing_data_policy_is_documented_and_its_decision_closed() -> None
         assert term in design
     assert "Policy for rows missing a pool or ranking level" not in design
 
-    rows = list(load_workbook(ROOT / "docs/backlog.xlsx").active.iter_rows(values_only=True))
+    rows = items()
     [policy] = [r for r in rows if "rows missing a pool or ranking level" in str(r[2]).lower()]
     assert policy[4] == "done"
 
@@ -101,7 +150,7 @@ def test_the_smoke_check_of_the_real_reader_is_documented() -> None:
         assert term in design
     assert "scripts/deploy/smoke.sh" in (ROOT / "CLAUDE.md").read_text()
 
-    rows = list(load_workbook(ROOT / "docs/backlog.xlsx").active.iter_rows(values_only=True))
+    rows = items()
     [smoke] = [r for r in rows if "smoke verifies the real reader" in str(r[2]).lower()]
     assert smoke[4] == "done"
     [values] = [r for r in rows if "set smoke_pool_id and smoke_month" in str(r[2]).lower()]
@@ -115,6 +164,6 @@ def test_pinned_secret_versions_are_documented() -> None:
     assert ":latest" not in design
     assert "CATALOG_API_KEY_SECRET_VERSION" in (ROOT / "CLAUDE.md").read_text()
 
-    rows = list(load_workbook(ROOT / "docs/backlog.xlsx").active.iter_rows(values_only=True))
+    rows = items()
     [pinned] = [r for r in rows if "pin deploy secret versions" in str(r[2]).lower()]
     assert pinned[4] == "done"
