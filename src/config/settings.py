@@ -1,6 +1,7 @@
-from typing import Literal
+from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,8 +9,30 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="PRIORITIZER_", extra="ignore")
 
     config_source: Literal["file", "catalog"] = "file"
+    config_path: Path = Path("config.example.json")
+    catalog_base_url: str | None = None
+    catalog_api_key: SecretStr | None = None
+    catalog_ai_system_slug: str | None = None
+    catalog_timeout_seconds: float = 10.0
+    catalog_cache_seconds: float = 60.0
+
     inputs_source: Literal["fake", "bigquery"] = "fake"
+    history_months: int = 6
 
     trial_credential: SecretStr | None = None
     trial_credential_header: str = "X-Api-Key"
     public_base_url: str | None = None
+
+    @model_validator(mode="after")
+    def _sources_are_complete(self) -> Self:
+        if self.config_source == "catalog":
+            missing = [
+                f"PRIORITIZER_{name.upper()}"
+                for name in ("catalog_base_url", "catalog_api_key", "catalog_ai_system_slug")
+                if getattr(self, name) is None
+            ]
+            if missing:
+                raise ValueError(f"config_source=catalog needs {', '.join(missing)}")
+        if not 1 <= self.history_months <= 24:
+            raise ValueError("history_months must be within 1..24")
+        return self

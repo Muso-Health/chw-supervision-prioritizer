@@ -1,8 +1,11 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, status
 
 from apps.api.dependencies import ContainerDep
-from apps.api.schemas.health import HealthResponse, VersionResponse
+from apps.api.errors import ApiError, ErrorCode
+from apps.api.schemas.health import HealthResponse, ReadyResponse, VersionResponse
 from apps.api.version import API_VERSION
+from prioritizer.application.active_config import read_active_config
+from prioritizer.application.errors import ConfigInvalid, ConfigUnavailable
 
 router = APIRouter(tags=["health"])
 
@@ -15,6 +18,24 @@ async def health(container: ContainerDep) -> HealthResponse:
         config_source=container.config_source,
         inputs_source=container.inputs_source,
     )
+
+
+@router.get("/health/ready", response_model=ReadyResponse)
+async def ready(container: ContainerDep) -> ReadyResponse:
+    try:
+        view = await container.query(read_active_config)
+    except ConfigUnavailable as exc:
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.CONFIG_UNAVAILABLE, str(exc)
+        ) from exc
+    except ConfigInvalid as exc:
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            ErrorCode.CONFIG_INVALID,
+            "The active config is invalid",
+            {"errors": list(exc.errors)},
+        ) from exc
+    return ReadyResponse(status="ready", config_version=view.config_version)
 
 
 @router.get("/version", response_model=VersionResponse)

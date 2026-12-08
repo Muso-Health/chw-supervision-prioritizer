@@ -10,6 +10,7 @@ class HealthResponse(BaseModel):
 
 class ReadyResponse(BaseModel):
     status: str
+    config_version: str
 
 
 class VersionResponse(BaseModel):

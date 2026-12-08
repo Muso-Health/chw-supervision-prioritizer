@@ -1,1 +1,95 @@
-{"config_version": "0", "components": []}
+{
+  "config_version": "1",
+  "peer_pool_level": "c10_site_uuid",
+  "predictor": {"model": "naive", "params": {}},
+  "components": [
+    {
+      "slot": "i1",
+      "indicator_id": "chw-household-visit-coverage",
+      "criterion": "household_coverage",
+      "weight": 1,
+      "normalization": "percentile",
+      "params": {"direction": "lower_is_need"}
+    },
+    {
+      "slot": "i2",
+      "indicator_id": "chw-task-timeliness",
+      "criterion": "task_timeliness",
+      "weight": 1,
+      "normalization": "percentile",
+      "params": {"direction": "lower_is_need"}
+    },
+    {
+      "slot": "i3",
+      "indicator_id": "chw-under5-assessments",
+      "criterion": "under5_activity",
+      "weight": 1,
+      "normalization": "percentile",
+      "params": {"direction": "lower_is_need"}
+    },
+    {
+      "slot": "i4",
+      "indicator_id": "chw-pregnancy-follow-up",
+      "criterion": "pregnancy_follow_up",
+      "weight": 1,
+      "normalization": "percentile",
+      "params": {"direction": "lower_is_need"}
+    },
+    {
+      "slot": "i5",
+      "indicator_id": "chw-reaccreditation-exam",
+      "criterion": "reaccreditation",
+      "weight": 1,
+      "normalization": "direct",
+      "params": {
+        "transform": "reaccreditation",
+        "months_since_slot": "i6",
+        "pass_threshold": 60,
+        "min_score": 0,
+        "max_score": 100,
+        "half_life_months": 3,
+        "gap": [0.4, 0.6]
+      }
+    },
+    {
+      "slot": "i7",
+      "indicator_id": "chw-objective-evaluation",
+      "criterion": "objective_evaluation",
+      "weight": 1,
+      "normalization": "direct",
+      "params": {"transform": "objective", "max_score": 20}
+    },
+    {
+      "slot": "i8",
+      "indicator_id": "chw-community-feedback-negativity",
+      "criterion": "community_feedback",
+      "weight": 1,
+      "normalization": "percentile",
+      "params": {"transform": "feedback", "confidence_slot": "i9", "alpha": 4}
+    },
+    {
+      "slot": "i10",
+      "indicator_id": "chw-referral-completion",
+      "criterion": "referral_completion",
+      "weight": 1,
+      "normalization": "percentile",
+      "params": {"direction": "lower_is_need"}
+    },
+    {
+      "slot": "i11",
+      "indicator_id": "chw-stock-out-days",
+      "criterion": "stock_outs",
+      "weight": 1,
+      "normalization": "percentile",
+      "params": {"direction": "higher_is_need"}
+    },
+    {
+      "slot": "i12",
+      "indicator_id": "chw-data-quality-errors",
+      "criterion": "data_quality",
+      "weight": 1,
+      "normalization": "percentile",
+      "params": {"direction": "higher_is_need"}
+    }
+  ]
+}

@@ -11,5 +11,14 @@ def test_defaults_need_no_external_service() -> None:
 
 
 def test_env_prefix(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PRIORITIZER_HISTORY_MONTHS", "4")
+    assert Settings().history_months == 4
+
+
+def test_catalog_source_requires_its_connection_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     monkeypatch.setenv("PRIORITIZER_CONFIG_SOURCE", "catalog")
-    assert Settings().config_source == "catalog"
+    monkeypatch.setenv("PRIORITIZER_CATALOG_BASE_URL", "https://catalog.test")
+    with pytest.raises(ValueError, match="PRIORITIZER_CATALOG_API_KEY"):
+        Settings()
