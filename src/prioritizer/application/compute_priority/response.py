@@ -1,0 +1,39 @@
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ContributionView:
+    criterion: str
+    indicator_id: str
+    slot: str
+    n: float
+    weight: float
+    contribution: float
+    breakdown: Mapping[str, float] | None
+
+
+@dataclass(frozen=True, slots=True)
+class RankedChwView:
+    chw_id: str
+    chw_name: str | None
+    ranking_unit_id: str
+    ranking_unit_name: str | None
+    rank: int
+    priority_score: float
+    flags: tuple[str, ...]
+    contributions: tuple[ContributionView, ...]
+    absent_criteria: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PrioritizeResponse:
+    month: str
+    pool_level: str
+    pool_id: str
+    model: str
+    excluded_criteria: tuple[str, ...]
+    config_version: str
+    generated_at: datetime
+    ranking: tuple[RankedChwView, ...]
