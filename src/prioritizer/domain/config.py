@@ -29,6 +29,43 @@ PREDICTOR_PARAMS: dict[PredictorModel, tuple[str, ...]] = {
 
 
 @dataclass(frozen=True, slots=True)
+class IdentityParams:
+    """The slot value itself is the raw value."""
+
+
+@dataclass(frozen=True, slots=True)
+class ReaccreditationParams:
+    """The slot is the exam score; `months_since_slot` holds the months since the exam."""
+
+    months_since_slot: str
+    pass_threshold: float
+    min_score: float
+    max_score: float
+    half_life_months: float = 3.0
+    gap: tuple[float, float] = (0.4, 0.6)
+
+
+@dataclass(frozen=True, slots=True)
+class ObjectiveParams:
+    """The slot is the monthly objective-evaluation score out of `max_score`."""
+
+    max_score: float
+
+
+@dataclass(frozen=True, slots=True)
+class FeedbackParams:
+    """The slot is sum(conf * neg) of on-topic comments; `confidence_slot` holds sum(conf).
+    Without `prior`, the pool's pooled rate of the month is the prior."""
+
+    confidence_slot: str
+    alpha: float = 4.0
+    prior: float | None = None
+
+
+TransformParams = IdentityParams | ReaccreditationParams | ObjectiveParams | FeedbackParams
+
+
+@dataclass(frozen=True, slots=True)
 class ComponentSpec:
     slot: str
     indicator_id: str
@@ -36,6 +73,11 @@ class ComponentSpec:
     weight: float
     normalization: Normalization
     params: Mapping[str, Any] = field(default_factory=dict)
+    transform: TransformParams = field(default_factory=IdentityParams)
+
+    @property
+    def direction(self) -> str:
+        return str(self.params.get("direction", "higher_is_need"))
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,7 +201,8 @@ def _component(where: str, item: Mapping[str, Any], errors: list[str]) -> Compon
         params = {}
     elif params.get("direction", "higher_is_need") not in DIRECTIONS:
         errors.append(f"{where}.params.direction: one of {', '.join(DIRECTIONS)}")
-    if len(errors) > before or weight is None:
+    transform = _transform(f"{where}.params", params, errors)
+    if len(errors) > before or weight is None or transform is None:
         return None
     return ComponentSpec(
         slot=str(slot),
@@ -168,4 +211,88 @@ def _component(where: str, item: Mapping[str, Any], errors: list[str]) -> Compon
         weight=weight,
         normalization=normalization,
         params=dict(params),
+        transform=transform,
     )
+
+
+def _param_number(
+    where: str,
+    params: Mapping[str, Any],
+    key: str,
+    errors: list[str],
+    *,
+    default: float | None = None,
+    positive: bool = False,
+) -> float | None:
+    raw = params.get(key, default)
+    value = _number(raw)
+    if value is None or (positive and value <= 0):
+        errors.append(f"{where}.{key}: {'a positive number' if positive else 'a number'}")
+        return None
+    return value
+
+
+def _param_slot(where: str, params: Mapping[str, Any], key: str, errors: list[str]) -> str:
+    value = params.get(key)
+    if value not in SLOTS:
+        errors.append(f"{where}.{key}: one of i1..i16")
+        return ""
+    return str(value)
+
+
+def _transform(where: str, params: Mapping[str, Any], errors: list[str]) -> TransformParams | None:
+    kind = params.get("transform", "identity")
+    before = len(errors)
+    if kind == "identity":
+        return IdentityParams()
+    if kind == "reaccreditation":
+        months_slot = _param_slot(where, params, "months_since_slot", errors)
+        threshold = _param_number(where, params, "pass_threshold", errors)
+        low = _param_number(where, params, "min_score", errors)
+        high = _param_number(where, params, "max_score", errors)
+        half_life = _param_number(
+            where, params, "half_life_months", errors, default=3.0, positive=True
+        )
+        gap = _gap(where, params.get("gap", [0.4, 0.6]), errors)
+        if threshold is None or low is None or high is None or half_life is None:
+            return None
+        if not low < threshold <= high:
+            errors.append(f"{where}.pass_threshold: within (min_score, max_score]")
+        if len(errors) > before:
+            return None
+        return ReaccreditationParams(
+            months_since_slot=months_slot,
+            pass_threshold=threshold,
+            min_score=low,
+            max_score=high,
+            half_life_months=half_life,
+            gap=gap,
+        )
+    if kind == "objective":
+        max_score = _param_number(where, params, "max_score", errors, positive=True)
+        return None if max_score is None else ObjectiveParams(max_score=max_score)
+    if kind == "feedback":
+        confidence_slot = _param_slot(where, params, "confidence_slot", errors)
+        alpha = _param_number(where, params, "alpha", errors, default=4.0, positive=True)
+        prior = None
+        if params.get("prior") is not None:
+            prior = _param_number(where, params, "prior", errors)
+            if prior is not None and not 0 <= prior <= 1:
+                errors.append(f"{where}.prior: a number in [0, 1]")
+        if len(errors) > before or alpha is None:
+            return None
+        return FeedbackParams(confidence_slot=confidence_slot, alpha=alpha, prior=prior)
+    errors.append(f"{where}.transform: identity, reaccreditation, objective or feedback")
+    return None
+
+
+def _gap(where: str, raw: Any, errors: list[str]) -> tuple[float, float]:
+    values = [_number(v) for v in raw] if isinstance(raw, list) else []
+    if len(values) != 2 or None in values:
+        errors.append(f"{where}.gap: [low, high] with 0 <= low <= high <= 1")
+        return (0.4, 0.6)
+    low, high = values[0], values[1]
+    assert low is not None and high is not None
+    if not 0 <= low <= high <= 1:
+        errors.append(f"{where}.gap: [low, high] with 0 <= low <= high <= 1")
+    return (low, high)
