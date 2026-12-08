@@ -433,6 +433,7 @@ Chosen where unspecified:
 | Smoke request | JSON body with `pool_id` and `month` only; credential sent on curl's stdin, never on the command line |
 | Smoke response check | `python3` parses the body; `ranking` must be a list |
 | Secret versions | `1` for both secrets in test and prod until a rotation |
+| Gate exit codes | every step's non-zero code fails the gate; exit 5 only tolerated for the touched-files integration step; CI shell `bash -eo pipefail` |
 | `smoke.sh` alone | read-only, so it does not ask for `CONFIRM_PROD`; `promote.sh prod` still does |
 
 ## 9. Open decisions

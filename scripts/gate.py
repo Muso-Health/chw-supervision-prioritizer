@@ -58,13 +58,24 @@ def plan(mode: str, touched: Sequence[str], workers: int) -> list[list[str]]:
     return commands
 
 
+NO_TESTS_COLLECTED = 5
+
+
+def _tolerates_no_tests(command: Sequence[str]) -> bool:
+    """Only the touched-files integration step may collect nothing: those files may hold no
+    integration test. Any other step exiting 5 is a failure."""
+    return list(command[1:3]) == ["-m", "pytest"] and "integration" in command
+
+
 def run_all(commands: Sequence[Sequence[str]], cwd: Path) -> int:
+    """Runs each command directly (never through a shell, so no pipe can hide an exit code)
+    and returns the first failing code, always non-zero for a failure."""
     for command in commands:
         print("$", " ".join(command[1:] if command[0] == PY else command), flush=True)
         code = subprocess.run(command, cwd=cwd).returncode
-        # pytest exit code 5: the touched files hold no integration test.
-        if code not in (0, 5):
-            return code
+        if code == 0 or (code == NO_TESTS_COLLECTED and _tolerates_no_tests(command)):
+            continue
+        return code if code > 0 else 1
     return 0
 
 

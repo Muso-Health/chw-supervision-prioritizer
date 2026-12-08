@@ -29,6 +29,11 @@ python scripts/seed_fake_inputs.py --to-bigquery --project P --dataset D   # a p
 - `fast`: ruff check, ruff format --check, mypy (src, tests, scripts), unit tests on 4 workers,
   then the `integration` tests of test files changed in the working tree, serially.
 - `full`: ruff, mypy and the whole suite with `-n 4`. Guarded by `tests/scripts/test_gate.py`.
+- RULE: a failing step can never pass silently. The gate runs each step without a shell and
+  returns its non-zero code; exit 5 (no tests collected) is tolerated only for the touched-files
+  integration step; CI steps and every `scripts/**/*.sh` run with `pipefail`
+  (`tests/scripts/test_gate.py`). NEVER pipe the gate's output (`| tail`) unless the shell has
+  `set -o pipefail`; read its exit code before committing.
 
 ## Layering
 
