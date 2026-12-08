@@ -18,6 +18,12 @@ class Settings(BaseSettings):
 
     inputs_source: Literal["fake", "bigquery"] = "fake"
     history_months: int = 6
+    fake_seed: int = 7
+    fake_end_month: str = "2026-11"
+    fake_inputs_path: Path | None = None
+    bigquery_project: str | None = None
+    bigquery_dataset: str | None = None
+    bigquery_table: str = "chw_priority_inputs"
 
     trial_credential: SecretStr | None = None
     trial_credential_header: str = "X-Api-Key"
@@ -33,6 +39,14 @@ class Settings(BaseSettings):
             ]
             if missing:
                 raise ValueError(f"config_source=catalog needs {', '.join(missing)}")
+        if self.inputs_source == "bigquery":
+            missing = [
+                f"PRIORITIZER_{name.upper()}"
+                for name in ("bigquery_project", "bigquery_dataset")
+                if getattr(self, name) is None
+            ]
+            if missing:
+                raise ValueError(f"inputs_source=bigquery needs {', '.join(missing)}")
         if not 1 <= self.history_months <= 24:
             raise ValueError("history_months must be within 1..24")
         return self

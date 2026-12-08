@@ -6,8 +6,16 @@ import httpx
 
 from config.settings import Settings
 from prioritizer.application.ports.config_provider import ConfigProvider
+from prioritizer.application.ports.inputs_reader import InputsReader
+from prioritizer.domain.inputs import Month
 from prioritizer.infrastructure.config.catalog_provider import CatalogConfigProvider
 from prioritizer.infrastructure.config.file_provider import FileConfigProvider
+from prioritizer.infrastructure.inputs.bigquery_reader import (
+    BigQueryInputsReader,
+    bigquery_query_runner,
+)
+from prioritizer.infrastructure.inputs.fake_reader import FakeInputsReader
+from prioritizer.infrastructure.inputs.synthetic import generate_rows
 
 
 def build_config_provider(settings: Settings) -> ConfigProvider:
@@ -28,14 +36,30 @@ def build_config_provider(settings: Settings) -> ConfigProvider:
     return FileConfigProvider(settings.config_path)
 
 
+def build_inputs_reader(settings: Settings) -> InputsReader:
+    if settings.inputs_source == "bigquery":
+        assert settings.bigquery_project and settings.bigquery_dataset
+        table = f"{settings.bigquery_project}.{settings.bigquery_dataset}.{settings.bigquery_table}"
+        return BigQueryInputsReader(bigquery_query_runner(settings.bigquery_project), table=table)
+    if settings.fake_inputs_path is not None:
+        return FakeInputsReader.from_file(settings.fake_inputs_path)
+    end = Month.parse(settings.fake_end_month)
+    return FakeInputsReader(generate_rows(seed=settings.fake_seed, end=end, months=12))
+
+
 @dataclass(frozen=True, slots=True)
 class Container:
     settings: Settings
     config_provider: ConfigProvider
+    inputs_reader: InputsReader
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
-        return cls(settings=settings, config_provider=build_config_provider(settings))
+        return cls(
+            settings=settings,
+            config_provider=build_config_provider(settings),
+            inputs_reader=build_inputs_reader(settings),
+        )
 
     @property
     def config_source(self) -> str:
