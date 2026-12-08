@@ -1,0 +1,33 @@
+# Virtualenvs
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tooling caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Secrets / local env
+.env
+.env.*
+!.env.example
+*.pem
+
+# IDE
+.idea/
+.vscode/
+
+# Claude Code local overrides
+.claude/settings.local.json

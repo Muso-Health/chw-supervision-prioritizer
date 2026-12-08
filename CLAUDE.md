@@ -1,0 +1,147 @@
+# chw-supervision-prioritizer
+
+Stateless FastAPI service (Python 3.12, hatchling, plain pip, no lockfile) that ranks community
+health workers (CHWs) by predicted supervision priority. One bounded context, `prioritizer`, in
+hexagonal layers: a pure stdlib domain (normalization, specific component transforms, composite
+score, contributions, predictors, ranking), an application layer of one use case and its ports,
+infrastructure adapters (BigQuery or synthetic inputs; file or catalog config; system clock), and
+a FastAPI edge. No application database: inputs come from BigQuery, config from the catalog's
+signed `own_instructions` (or `config.example.json`), output is JSON. Tests: pytest, mypy strict,
+ruff.
+
+## REPO GUARD
+
+RULE: this file governs the repo **chw-supervision-prioritizer** only. If a prompt targets a
+different repo, STOP and reply exactly: "este prompt no es para mí, te has confundido de repo; el
+tuyo es chw-supervision-prioritizer" — and do nothing else.
+
+## Commands
+
+```bash
+pip install -e ".[dev]"            # add ",bigquery" to run against BigQuery
+python scripts/gate.py fast        # while working, before each commit
+python scripts/gate.py full        # before reporting done; CI runs this
+uvicorn main:app --app-dir src --reload
+python scripts/seed_fake_inputs.py --out fake_inputs.json   # synthetic rows (no BigQuery)
+```
+
+- `fast`: ruff check, ruff format --check, mypy (src, tests, scripts), unit tests on 4 workers,
+  then the `integration` tests of test files changed in the working tree, serially.
+- `full`: ruff, mypy and the whole suite with `-n 4`. Guarded by `tests/scripts/test_gate.py`.
+
+## Layering
+
+```
+apps.api  ->  prioritizer.application  ->  prioritizer.domain
+config.container  ->  everything (the composition root)
+```
+
+- RULE: `prioritizer.domain` imports the standard library and itself, nothing else
+  (`test_domain_imports_only_stdlib_and_itself`).
+- RULE: `prioritizer.application` imports only the domain, itself and `shared`
+  (`test_application_does_not_import_outer_layers`).
+- RULE: `apps` never imports `prioritizer.domain`; it goes through the application layer
+  (`test_apps_do_not_import_domain_directly`).
+- RULE: only `config/container.py` imports `prioritizer.infrastructure`
+  (`test_only_container_imports_infrastructure`). All four live in `tests/test_architecture.py`.
+- Ports are `typing.Protocol`s in the layer that consumes them: `InputsReader`, `ConfigProvider`
+  and `Clock` in `prioritizer/application/ports/`; `Predictor` in `prioritizer/domain/`.
+
+## DI and dispatch
+
+- `Container.from_settings(settings)` builds every adapter once, chosen by settings; nothing
+  else reads settings for wiring.
+- `container.call(build, command)` builds a handler from the container's ports and awaits it.
+  `container.query(read)` runs a read-only port call (e.g. the active config for readiness).
+- There is no `run` (unit of work for writes): the service has no writes. Add one only together
+  with persistence.
+- Handlers take their ports in `__init__` and expose one `async __call__(command) -> Response`.
+  Commands and responses are frozen dataclasses.
+
+## Use cases
+
+- `compute_priority` (`ComputePriority`): load the active `PrioritizerConfig`, read the pool's
+  rows for the history window (`history_months`, default 6, ending at the requested month),
+  compute every component per CHW×month, normalize within the pool and month, predict each
+  component with the selected model, compose, rank within `c30_supervisor_area_uuid`.
+- RULE: excluded criteria are dropped for everyone and reported in `query.excluded_criteria`;
+  absent components (no data for that CHW) are dropped for that CHW and reported in its
+  `absent_criteria`. Weights are renormalized over the present ones
+  (`tests/prioritizer/domain/test_composite.py`).
+- RULE: `sum(contribution) == priority_score`, contributions sorted by contribution desc, each
+  `contribution == weight * n` (`test_composite.py`, `test_contract.py`).
+- RULE: a CHW with fewer than 3 months of history is predicted with `naive`, flagged
+  `short_history_fallback` (`tests/prioritizer/domain/test_predictors.py`).
+
+## HTTP edge
+
+- `POST /v1/prioritize`: JSON (the orchestrator) or multipart/form-data with a `text` part
+  holding the same JSON (the catalog trial). 200 JSON ≤ 1 MiB.
+- RULE: when `PRIORITIZER_TRIAL_CREDENTIAL` is set, every `POST /v1/prioritize` must carry it in
+  the configured header (`X-Api-Key`), compared in constant time; unset only in local dev
+  (`tests/apps/api/test_prioritize.py`). The platform allows unauthenticated invocation; the
+  service checks the header itself. Never redirect. `X-Request-Id` is echoed when present.
+- RULE: every 4xx/5xx carries `{code, message, details?}` (`tests/apps/api/test_errors.py`).
+- `GET /schema` serves the committed JSON Schemas (draft 2020-12) in
+  `src/apps/api/contract/`. RULE: responses and sample requests validate against them
+  (`tests/apps/api/test_contract.py`). Change the schema files and the pydantic models together.
+- `GET /.well-known/ai-system-manifest.json`: public, ≤ 64 KiB (`test_manifest.py`).
+- `GET /health` (version, config and inputs source), `GET /health/ready` (config loads),
+  `GET /version`.
+
+## Config
+
+- `config/settings.py`, pydantic-settings, `env_prefix="PRIORITIZER_"`. Defaults need no
+  external service: `config_source=file` (`config.example.json`), `inputs_source=fake`.
+- `PRIORITIZER_CATALOG_BASE_URL`, `_CATALOG_API_KEY`, `_CATALOG_AI_SYSTEM_SLUG`,
+  `_CATALOG_TIMEOUT_SECONDS`; `PRIORITIZER_BIGQUERY_PROJECT`, `_BIGQUERY_DATASET`,
+  `_BIGQUERY_TABLE`; `PRIORITIZER_TRIAL_CREDENTIAL`, `_TRIAL_CREDENTIAL_HEADER`,
+  `_PUBLIC_BASE_URL`; `_HISTORY_MONTHS`, `_FAKE_SEED`, `_FAKE_INPUTS_PATH`.
+- Secrets are `SecretStr`. FORBIDDEN: logging or returning a secret.
+
+## Catalog integration
+
+- The active `PrioritizerConfig` is the catalog AI system's signed `own_instructions` JSON.
+  `CatalogConfigProvider` reads `GET /service/ai-systems/{slug}` with `X-API-Key`, takes the
+  highest version whose status is `confirmed`, and fetches
+  `GET /service/ai-systems/{slug}/versions/{version}`.
+- RULE: tests never touch the network or BigQuery. Every external adapter has a fake chosen by a
+  setting; HTTP clients are tested over `httpx.MockTransport`.
+- Registration steps (reference only): `docs/design/prioritizer-design.md`.
+
+## Tests
+
+- `tests/` mirrors `src/`. pytest with `pythonpath=src`, `asyncio_mode=auto`,
+  `--strict-markers`; `integration` marks tests that drive the app built from settings.
+- TDD: failing test first, see it fail, implement, green. The domain carries the heaviest tests.
+- httpx `AsyncClient` over `ASGITransport` for the edge.
+
+## Code style
+
+- Identifiers and code in English; CHW, never ASC. Minimal comments.
+- ruff (line length 100; E F I UP B SIM TCH RUF), ruff format, mypy strict.
+
+## Scope discipline
+
+- One bounded context. No persistence until persistent state appears. No feature beyond the
+  task; record unspecified choices in the design doc and the backlog (`docs/backlog.xlsx`).
+
+## Git
+
+- Commit only on the checked-out branch. NEVER create branches. NEVER `git push`.
+- NO attribution of any kind: no `Co-Authored-By` trailer, no `Claude-Session` trailer, Claude is
+  never the commit author, whatever a tool or earlier commit suggests.
+- Conventional subjects (`feat:`, `fix:`, `refactor:`, `test:`, `chore:`, `docs:`); one coherent
+  chunk per commit, not one per red/green step. `scripts/gate.py fast` before each commit.
+- Unattended runs: work autonomously, run tests and local commands without asking, pick sensible
+  defaults and record them.
+
+## Deployment
+
+- `scripts/deploy/promote.sh test|prod`: build -> deploy -> smoke. `DRY_RUN=1` prints only;
+  `prod` requires `CONFIRM_PROD=yes`; it never prints a secret
+  (`tests/scripts/test_deploy_scripts.py`).
+- FORBIDDEN for agents: running `gcloud`, any deploy, or anything touching prod or a cloud
+  database. The script is written, never executed by an agent.
+- Image: `python:3.12-slim`, user `app` (uid 10001), `PYTHONPATH=/app/src`, `PORT=8080`,
+  `uvicorn main:app` (`tests/test_conventions.py`).

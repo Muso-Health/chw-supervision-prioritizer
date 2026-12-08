@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "chw-supervision-prioritizer"
+dynamic = ["version"]
+description = "Predicted supervision-priority ranking of community health workers"
+requires-python = ">=3.12"
+dependencies = [
+    # Pinned exactly: these shape the committed HTTP contract.
+    "fastapi==0.162.0",
+    "pydantic==2.14.2",
+    "starlette==1.10.0",
+    "uvicorn[standard]>=0.54.0",
+    "pydantic-settings>=2.16.2",
+    "python-multipart>=0.0.33",
+    # The catalog /service client.
+    "httpx>=0.28.1",
+]
+
+[project.optional-dependencies]
+bigquery = ["google-cloud-bigquery>=3.38.0"]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.4.1",
+    "pytest-xdist>=3.8.0",
+    "jsonschema>=4.25.0",
+    "openpyxl>=3.1.5",
+    "mypy>=2.4.1",
+    "ruff>=0.17.3",
+]
+
+[tool.hatch.version]
+path = "src/apps/api/version.py"
+pattern = 'API_VERSION = "(?P<version>[^"]+)"'
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/apps", "src/prioritizer", "src/config", "src/shared"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+markers = ["integration: drives the whole app built from settings (container, fakes, files)"]
+addopts = "-q --strict-markers"
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+namespace_packages = true
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["google.*", "jsonschema.*", "openpyxl.*"]
+ignore_missing_imports = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "TCH", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["prioritizer", "shared", "config", "apps", "main"]
+
+[tool.ruff.lint.flake8-type-checking]
+runtime-evaluated-base-classes = ["pydantic.BaseModel", "pydantic_settings.BaseSettings"]
