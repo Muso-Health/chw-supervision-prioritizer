@@ -8,7 +8,8 @@ round, and explains each position with per-criterion contributions.
 
 It is one bounded context, `prioritizer`, deployed as a **stateless** HTTP service:
 
-- inputs: the monthly fact table `chw_priority_inputs` (BigQuery);
+- inputs: the monthly fact table `mali_rci_c40_chw_level_supervision_priority_inputs`
+  (BigQuery; the name is a setting);
 - config: the scoring model, governed in the data catalog as the AI system's signed
   `own_instructions` (a local `config.example.json` is the fallback for development);
 - output: a JSON ranking, synchronously, per request.
@@ -20,25 +21,82 @@ them), and then with its own design.
 
 ## 2. Data model
 
-### 2.1 `chw_priority_inputs`
+### 2.1 `mali_rci_c40_chw_level_supervision_priority_inputs`
 
-Grain: **one row per month × CHW** (`c40`).
+Grain: **one row per month × CHW** (`c40`), for every country the programme covers (Mali and
+Côte d'Ivoire). The table name is configurable: `PRIORITIZER_BIGQUERY_TABLE` (default
+`mali_rci_c40_chw_level_supervision_priority_inputs`), next to `PRIORITIZER_BIGQUERY_PROJECT`
+and `PRIORITIZER_BIGQUERY_DATASET`; the deploy configs carry it as `BIGQUERY_TABLE`. The
+reader queries `project.dataset.table` built from those three settings.
 
-| Column | Meaning |
-| --- | --- |
-| `month` | `DATE`, first day of the month |
-| `c40_chw_id`, `c40_chw_name` | the CHW |
-| `c40_chw_area_uuid`, `c40_chw_area_name` | the CHW's catchment area |
-| `cscom_area` | community health centre area |
-| `c30_supervisor_area_uuid`, `c30_supervisor_area_name` | supervision area — the **ranking unit** |
-| `c30_supervisor_uuid`, `c30_supervisor_name` | the supervisor |
-| `c20_health_area_uuid`, `c20_health_area_name` | health area |
-| `c10_site_uuid`, `c10_site_name` | site — the default **peer pool** |
-| `definition_created_at` | when the slot definitions in force were created |
-| `i1` … `i16` | the CHW's indicator values for the month (nullable `FLOAT64`) |
-| `computed_at` | when the row was computed |
+Columns, in this exact order (the reader's `SELECT`, the synthetic records and the BigQuery
+export all follow it):
 
-If a month is recomputed, the row with the latest `computed_at` wins.
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `month` | `DATE NOT NULL` | first day of the month |
+| `c40_chw_area_uuid`, `c40_chw_area_name` | `STRING` | the CHW's catchment area |
+| `cscom_area` | `STRING` | community health centre area |
+| `c40_chw_id` | `STRING NOT NULL` | the CHW |
+| `c40_chw_name` | `STRING` | the CHW's name |
+| `c30_supervisor_area_uuid`, `c30_supervisor_area_name` | `STRING` | supervision area — the **ranking unit** |
+| `c30_supervisor_uuid`, `c30_supervisor_name` | `STRING` | the supervisor |
+| `c20_health_area_uuid`, `c20_health_area_name` | `STRING` | health area |
+| `c10_site_uuid`, `c10_site_name` | `STRING` | site — the default **peer pool** |
+| `country` | `STRING NOT NULL` | country of the CHW, lower case: `mali`, `rci` |
+| `definition_created_at` | `TIMESTAMP NOT NULL` | when the slot definitions in force were created |
+| `i1` … `i16` | `FLOAT64` | the CHW's indicator values for the month |
+| `computed_at` | `TIMESTAMP NOT NULL` | when the row was computed |
+
+```sql
+CREATE TABLE IF NOT EXISTS `<project>.<dataset>.mali_rci_c40_chw_level_supervision_priority_inputs` (
+  month DATE NOT NULL,
+  c40_chw_area_uuid STRING,
+  c40_chw_area_name STRING,
+  cscom_area STRING,
+  c40_chw_id STRING NOT NULL,
+  c40_chw_name STRING,
+  c30_supervisor_area_uuid STRING,
+  c30_supervisor_area_name STRING,
+  c30_supervisor_uuid STRING,
+  c30_supervisor_name STRING,
+  c20_health_area_uuid STRING,
+  c20_health_area_name STRING,
+  c10_site_uuid STRING,
+  c10_site_name STRING,
+  country STRING NOT NULL,
+  definition_created_at TIMESTAMP NOT NULL,
+  i1 FLOAT64,
+  i2 FLOAT64,
+  i3 FLOAT64,
+  i4 FLOAT64,
+  i5 FLOAT64,
+  i6 FLOAT64,
+  i7 FLOAT64,
+  i8 FLOAT64,
+  i9 FLOAT64,
+  i10 FLOAT64,
+  i11 FLOAT64,
+  i12 FLOAT64,
+  i13 FLOAT64,
+  i14 FLOAT64,
+  i15 FLOAT64,
+  i16 FLOAT64,
+  computed_at TIMESTAMP NOT NULL
+)
+PARTITION BY month
+CLUSTER BY country, c10_site_uuid, c30_supervisor_area_uuid, c40_chw_id;
+```
+
+Partitioning by `month` keeps a request's history window to a few partitions; clustering
+follows the hierarchy a request filters on, coarsest first.
+
+If a month is recomputed, the row with the latest `computed_at` wins. A row the reader gets
+without a `NOT NULL` column, or without the site, health area or supervision area it is pooled
+or ranked by, fails the read (`INPUTS_UNAVAILABLE`) and names the column.
+
+`country` is carried through the stack — read, generated, and returned in each ranked CHW's
+`hierarchy` — but it is not yet a `peer_pool_level`; it can become one without a schema change.
 
 ### 2.2 Slots and indicators
 
@@ -242,7 +300,12 @@ Response (`GET /schema`, `output`), `200 application/json`, ≤ 1 MiB:
     "contributions": [{"criterion": "reaccreditation", "indicator_id": "...", "slot": "i5",
                        "n": 0.8, "weight": 0.1, "contribution": 0.08,
                        "breakdown": {"severity": 0.8, "decay": 1.0}}],
-    "absent_criteria": ["community_feedback"]
+    "absent_criteria": ["community_feedback"],
+    "hierarchy": {"country": "mali", "c10_site_uuid": "...", "c10_site_name": "...",
+                  "c20_health_area_uuid": "...", "c20_health_area_name": "...",
+                  "c30_supervisor_area_uuid": "...", "c30_supervisor_area_name": "...",
+                  "c30_supervisor_uuid": "...", "c30_supervisor_name": "...",
+                  "cscom_area": "...", "c40_chw_area_uuid": "...", "c40_chw_area_name": "..."}
   }]
 }
 ```
@@ -270,7 +333,11 @@ Other endpoints: `GET /health` (version, config and inputs source), `GET /health
   so prod at a tested commit reuses its image; prod requires `CONFIRM_PROD=yes`; `DRY_RUN=1`
   prints only.
 - Without BigQuery, a deterministic synthetic generator (`scripts/seed_fake_inputs.py`) feeds
-  the whole pipeline.
+  the whole pipeline. The same script loads those rows into BigQuery
+  (`--to-bigquery [--project --dataset --table --location --replace]`, defaults from the
+  settings): it creates the dataset and the table (schema, partitioning and clustering of
+  2.1) when missing and refuses a table with another schema. BigQuery sits behind a
+  `Warehouse` port with an in-memory fake, so tests never reach the network.
 
 ## 8. Defaults
 
@@ -308,6 +375,15 @@ Chosen where unspecified:
 | Catalog config | highest confirmed version, cached 60 s |
 | Recomputed months | latest `computed_at` wins |
 | Synthetic data | seed 7, ending 2026-11, 12 months, 3 sites × 2 health areas × 2 supervision areas × 5 CHWs |
+| Synthetic countries | site `s` in `("mali", "rci")[(s - 1) % 2]`: sites 1 and 3 mali, site 2 rci |
+| Synthetic timestamps | `definition_created_at` 2025-01-01 00:00 UTC; `computed_at` 02:00 UTC on the 1st of the next month |
+| Records | every column in table order; `month` as `YYYY-MM-01`; timestamps `YYYY-MM-DD HH:MM:SS+00:00` |
+| BigQuery table name | `mali_rci_c40_chw_level_supervision_priority_inputs` (`PRIORITIZER_BIGQUERY_TABLE`) |
+| Partitioning | daily `PARTITION BY month` as specified (one partition per month, since `month` is the 1st) |
+| Rows missing a required column or a pool/ranking level | the read fails with `INPUTS_UNAVAILABLE` |
+| Output hierarchy | per ranked CHW, `hierarchy` with country and c10..c40 ids and names, top down |
+| Seed export | appends by default (`--replace` overwrites); new dataset in `EU`; 12 months like the fake reader; seed and end month from the settings |
+| Existing table with another schema | the export refuses and loads nothing |
 
 ## 9. Open decisions
 
@@ -316,3 +392,5 @@ Chosen where unspecified:
 - Peer pool level (site, health area or supervision area).
 - Config editing UI in the catalog (structured editor over `own_instructions`).
 - Meaning of `i13..i16`.
+- Whether `country` becomes a peer pool level (cross-site pools within a country).
+- Policy for rows missing a pool or ranking level (fail the read, as now, or skip the row).

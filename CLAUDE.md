@@ -23,6 +23,7 @@ python scripts/gate.py fast        # while working, before each commit
 python scripts/gate.py full        # before reporting done; CI runs this
 uvicorn main:app --app-dir src --reload
 python scripts/seed_fake_inputs.py --out fake_inputs.json   # synthetic rows (no BigQuery)
+python scripts/seed_fake_inputs.py --to-bigquery --project P --dataset D   # a person runs it
 ```
 
 - `fast`: ruff check, ruff format --check, mypy (src, tests, scripts), unit tests on 4 workers,
@@ -98,12 +99,25 @@ config.container  ->  everything (the composition root)
   external service: `config_source=file` (`config.example.json`), `inputs_source=fake`.
 - `PRIORITIZER_CONFIG_PATH`; `PRIORITIZER_CATALOG_BASE_URL`, `_CATALOG_API_KEY`,
   `_CATALOG_AI_SYSTEM_SLUG`, `_CATALOG_TIMEOUT_SECONDS`, `_CATALOG_CACHE_SECONDS`;
-  `PRIORITIZER_BIGQUERY_PROJECT`, `_BIGQUERY_DATASET`, `_BIGQUERY_TABLE` (needs the `bigquery`
-  extra); `PRIORITIZER_TRIAL_CREDENTIAL`, `_TRIAL_CREDENTIAL_HEADER`, `_PUBLIC_BASE_URL`;
+  `PRIORITIZER_BIGQUERY_PROJECT`, `_BIGQUERY_DATASET`, `_BIGQUERY_TABLE` (default
+  `mali_rci_c40_chw_level_supervision_priority_inputs`; needs the `bigquery` extra); `PRIORITIZER_TRIAL_CREDENTIAL`, `_TRIAL_CREDENTIAL_HEADER`, `_PUBLIC_BASE_URL`;
   `_HISTORY_MONTHS`; `_FAKE_SEED`, `_FAKE_END_MONTH`, `_FAKE_INPUTS_PATH`.
 - RULE: a source whose connection settings are missing fails at startup
   (`tests/config/test_settings.py`, `tests/config/test_container.py`).
 - Secrets are `SecretStr`. FORBIDDEN: logging or returning a secret.
+- RULE: every deploy-time setting has a key in `scripts/deploy/config/{test,prod}.env` mapped
+  by `promote.sh` (`BIGQUERY_TABLE` like `BIGQUERY_DATASET`;
+  `tests/scripts/test_deploy_scripts.py`).
+
+## Inputs table
+
+- RULE: the fact table's columns and order are fixed by `bigquery_table.SCHEMA`; the reader's
+  `SELECT`, `records.COLUMNS`, the synthetic records, the export and the DDL in the design doc
+  all follow it (`test_bigquery_table.py`, `test_records.py`, `tests/test_docs.py`). Change
+  them together. `country` is NOT NULL and is carried to each ranked CHW's `hierarchy`; it is
+  not a pool level.
+- The seed export writes through the `Warehouse` port (`bigquery_export.py`); tests use
+  `FakeWarehouse`. FORBIDDEN for agents: running `--to-bigquery` against a real project.
 
 ## Catalog integration
 
@@ -112,7 +126,8 @@ config.container  ->  everything (the composition root)
   highest version whose status is `confirmed`, and fetches
   `GET /service/ai-systems/{slug}/versions/{version}`.
 - RULE: tests never touch the network or BigQuery. Every external adapter has a fake chosen by a
-  setting; HTTP clients are tested over `httpx.MockTransport`.
+  setting (or injected, like the seed export's `Warehouse`); HTTP clients are tested over
+  `httpx.MockTransport`.
 - Registration steps (reference only): `docs/design/prioritizer-design.md`.
 
 ## Tests
