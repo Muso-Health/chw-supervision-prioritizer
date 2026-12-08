@@ -22,3 +22,19 @@ def test_catalog_source_requires_its_connection_settings(
     monkeypatch.setenv("PRIORITIZER_CATALOG_BASE_URL", "https://catalog.test")
     with pytest.raises(ValueError, match="PRIORITIZER_CATALOG_API_KEY"):
         Settings()
+
+
+def test_the_bigquery_table_defaults_to_the_real_inputs_table() -> None:
+    assert Settings().bigquery_table == "mali_rci_c40_chw_level_supervision_priority_inputs"
+
+
+def test_the_bigquery_table_is_configurable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PRIORITIZER_BIGQUERY_TABLE", "other_inputs")
+    assert Settings().bigquery_table == "other_inputs"
+
+
+def test_the_bigquery_source_refuses_an_empty_table() -> None:
+    with pytest.raises(ValueError, match="PRIORITIZER_BIGQUERY_TABLE"):
+        Settings(
+            inputs_source="bigquery", bigquery_project="p", bigquery_dataset="d", bigquery_table=""
+        )

@@ -8,6 +8,7 @@ from config.settings import Settings
 from prioritizer.domain.inputs import Month
 from prioritizer.infrastructure.config.catalog_provider import CatalogConfigProvider
 from prioritizer.infrastructure.config.file_provider import FileConfigProvider
+from prioritizer.infrastructure.inputs.bigquery_reader import BigQueryInputsReader
 from prioritizer.infrastructure.inputs.fake_reader import FakeInputsReader
 from prioritizer.infrastructure.inputs.synthetic import generate_rows, synthetic_records
 
@@ -47,3 +48,26 @@ async def test_a_seed_file_feeds_the_fake_reader(tmp_path: Path) -> None:
 def test_bigquery_source_requires_project_and_dataset() -> None:
     with pytest.raises(ValueError, match="PRIORITIZER_BIGQUERY_PROJECT"):
         Settings(inputs_source="bigquery")
+
+
+def test_the_bigquery_reader_reads_project_dataset_and_table_from_settings() -> None:
+    settings = Settings(
+        inputs_source="bigquery",
+        bigquery_project="proj",
+        bigquery_dataset="ds",
+        bigquery_table="inputs",
+    )
+
+    reader = Container.from_settings(settings).inputs_reader
+
+    assert isinstance(reader, BigQueryInputsReader)
+    assert reader.table == "proj.ds.inputs"
+
+
+def test_the_bigquery_reader_defaults_to_the_real_table_name() -> None:
+    settings = Settings(inputs_source="bigquery", bigquery_project="p", bigquery_dataset="d")
+
+    reader = Container.from_settings(settings).inputs_reader
+
+    assert isinstance(reader, BigQueryInputsReader)
+    assert reader.table == "p.d.mali_rci_c40_chw_level_supervision_priority_inputs"

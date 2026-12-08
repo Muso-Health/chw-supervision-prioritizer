@@ -9,6 +9,8 @@ from prioritizer.infrastructure.inputs.records import COLUMNS, row_from_record
 
 QueryRunner = Callable[[str, Mapping[str, Any]], Iterable[Mapping[str, Any]]]
 
+_clients: dict[str, Any] = {}
+
 
 class BigQueryInputsReader:
     """Reads the inputs fact table (grain month x c40_chw). A recomputed month keeps its latest
@@ -17,6 +19,10 @@ class BigQueryInputsReader:
     def __init__(self, run_query: QueryRunner, *, table: str) -> None:
         self._run_query = run_query
         self._table = table
+
+    @property
+    def table(self) -> str:
+        return self._table
 
     def _sql(self, pool_level: str) -> str:
         if pool_level not in POOL_LEVELS:
@@ -47,12 +53,15 @@ class BigQueryInputsReader:
 
 
 def bigquery_query_runner(project: str) -> QueryRunner:
-    """The real runner; needs the `bigquery` extra. Dates are bound as DATE parameters."""
-    from google.cloud import bigquery
-
-    client = bigquery.Client(project=project)
+    """The real runner; needs the `bigquery` extra. Dates are bound as DATE parameters. The
+    client is created on the first query, so wiring needs neither the library nor credentials."""
 
     def run(sql: str, params: Mapping[str, Any]) -> Iterable[Mapping[str, Any]]:
+        from google.cloud import bigquery
+
+        client = _clients.get(project)
+        if client is None:
+            client = _clients[project] = bigquery.Client(project=project)
         job_config = bigquery.QueryJobConfig(
             query_parameters=[
                 bigquery.ScalarQueryParameter("pool_id", "STRING", params["pool_id"]),

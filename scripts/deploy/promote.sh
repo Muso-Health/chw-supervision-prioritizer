@@ -72,6 +72,7 @@ deploy() {
   env_vars+=",PRIORITIZER_INPUTS_SOURCE=${INPUTS_SOURCE}"
   env_vars+=",PRIORITIZER_BIGQUERY_PROJECT=${BIGQUERY_PROJECT}"
   env_vars+=",PRIORITIZER_BIGQUERY_DATASET=${BIGQUERY_DATASET}"
+  env_vars+=",PRIORITIZER_BIGQUERY_TABLE=${BIGQUERY_TABLE}"
   run gcloud run deploy "${SERVICE}" \
     --image="${IMAGE}" \
     --region="${REGION}" \

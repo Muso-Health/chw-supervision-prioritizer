@@ -60,3 +60,15 @@ def test_each_environment_has_a_config_without_secret_values(environment: str) -
     for key in ("PROJECT_ID=", "REGION=", "SERVICE=", "TRIAL_CREDENTIAL_SECRET="):
         assert key in config
     assert not re.search(r"(?i)(password|api_key)=\S", config)
+
+
+@pytest.mark.parametrize("environment", ["test", "prod"])
+def test_each_environment_names_the_bigquery_table(environment: str) -> None:
+    config = (CONFIG / f"{environment}.env").read_text()
+    assert "BIGQUERY_TABLE=mali_rci_c40_chw_level_supervision_priority_inputs\n" in config
+
+
+def test_the_bigquery_table_is_mapped_like_the_dataset() -> None:
+    body = text()
+    assert 'env_vars+=",PRIORITIZER_BIGQUERY_DATASET=${BIGQUERY_DATASET}"' in body
+    assert 'env_vars+=",PRIORITIZER_BIGQUERY_TABLE=${BIGQUERY_TABLE}"' in body

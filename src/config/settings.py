@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     fake_inputs_path: Path | None = None
     bigquery_project: str | None = None
     bigquery_dataset: str | None = None
-    bigquery_table: str = "chw_priority_inputs"
+    bigquery_table: str = "mali_rci_c40_chw_level_supervision_priority_inputs"
 
     trial_credential: SecretStr | None = None
     trial_credential_header: str = "X-Api-Key"
@@ -42,8 +42,8 @@ class Settings(BaseSettings):
         if self.inputs_source == "bigquery":
             missing = [
                 f"PRIORITIZER_{name.upper()}"
-                for name in ("bigquery_project", "bigquery_dataset")
-                if getattr(self, name) is None
+                for name in ("bigquery_project", "bigquery_dataset", "bigquery_table")
+                if not getattr(self, name)
             ]
             if missing:
                 raise ValueError(f"inputs_source=bigquery needs {', '.join(missing)}")
