@@ -36,10 +36,10 @@ async def test_a_seed_file_feeds_the_fake_reader(tmp_path: Path) -> None:
     path = tmp_path / "rows.json"
     path.write_text(json.dumps(synthetic_records(rows)))
 
+    site = rows[0].placement.site_uuid
+    assert site is not None
     container = Container.from_settings(Settings(fake_inputs_path=path))
-    read = await container.inputs_reader.read(
-        "c10_site_uuid", rows[0].placement.site_uuid, Month(2026, 2).window(2)
-    )
+    read = await container.inputs_reader.read("c10_site_uuid", site, Month(2026, 2).window(2))
 
     assert {r.chw_id for r in read} <= {r.chw_id for r in rows}
     assert read

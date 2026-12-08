@@ -19,9 +19,9 @@ class HierarchyView:
     """Where the CHW sits, top down, named after the columns of the inputs table."""
 
     country: str
-    c10_site_uuid: str
+    c10_site_uuid: str | None
     c10_site_name: str | None
-    c20_health_area_uuid: str
+    c20_health_area_uuid: str | None
     c20_health_area_name: str | None
     c30_supervisor_area_uuid: str
     c30_supervisor_area_name: str | None
@@ -47,6 +47,12 @@ class RankedChwView:
 
 
 @dataclass(frozen=True, slots=True)
+class SkippedChwView:
+    chw_id: str
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class PrioritizeResponse:
     month: str
     pool_level: str
@@ -56,3 +62,4 @@ class PrioritizeResponse:
     config_version: str
     generated_at: datetime
     ranking: tuple[RankedChwView, ...]
+    skipped: tuple[SkippedChwView, ...]

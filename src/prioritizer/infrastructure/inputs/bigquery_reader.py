@@ -5,7 +5,7 @@ from typing import Any
 from prioritizer.application.errors import InputsUnavailable
 from prioritizer.domain.config import POOL_LEVELS
 from prioritizer.domain.inputs import ChwMonth, Month
-from prioritizer.infrastructure.inputs.records import COLUMNS, row_from_record
+from prioritizer.infrastructure.inputs.records import COLUMNS, rows_from_records
 
 QueryRunner = Callable[[str, Mapping[str, Any]], Iterable[Mapping[str, Any]]]
 
@@ -13,8 +13,10 @@ _clients: dict[str, Any] = {}
 
 
 class BigQueryInputsReader:
-    """Reads the inputs fact table (grain month x c40_chw). A recomputed month keeps its latest
-    computed_at row; a row missing a required column makes the read unavailable."""
+    """Reads the inputs fact table (grain month x c40_chw): every row in the window of the CHWs
+    that have a row in the pool, so a month without the pool key still reaches the ranking (to
+    be skipped). A recomputed month keeps its latest computed_at row; a row with a null NOT
+    NULL column makes the read unavailable."""
 
     def __init__(self, run_query: QueryRunner, *, table: str) -> None:
         self._run_query = run_query
@@ -30,7 +32,11 @@ class BigQueryInputsReader:
         return (
             f"SELECT {', '.join(COLUMNS)}\n"
             f"FROM `{self._table}`\n"
-            f"WHERE {pool_level} = @pool_id AND month BETWEEN @start AND @end\n"
+            "WHERE month BETWEEN @start AND @end\n"
+            "AND c40_chw_id IN (\n"
+            f"  SELECT c40_chw_id FROM `{self._table}`\n"
+            f"  WHERE {pool_level} = @pool_id AND month BETWEEN @start AND @end\n"
+            ")\n"
             "QUALIFY ROW_NUMBER() OVER "
             "(PARTITION BY month, c40_chw_id ORDER BY computed_at DESC) = 1"
         )
@@ -46,10 +52,7 @@ class BigQueryInputsReader:
             records = await asyncio.to_thread(lambda: list(self._run_query(sql, params)))
         except Exception as exc:
             raise InputsUnavailable(f"BigQuery read failed: {type(exc).__name__}") from exc
-        try:
-            return [row_from_record(r) for r in records]
-        except ValueError as exc:
-            raise InputsUnavailable(f"malformed input row: {exc}") from exc
+        return rows_from_records(records)
 
 
 def bigquery_query_runner(project: str) -> QueryRunner:

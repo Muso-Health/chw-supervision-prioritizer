@@ -5,7 +5,7 @@
   "description": "Predicted supervision-priority ranking. Per CHW: sum(contribution) == priority_score, contributions sorted by contribution desc, weights renormalized over the present components.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["query", "ranking"],
+  "required": ["query", "ranking", "skipped"],
   "properties": {
     "query": {
       "type": "object",
@@ -32,9 +32,23 @@
       "type": "array",
       "description": "Grouped by ranking unit (c30 supervisor area), then by rank.",
       "items": {"$ref": "#/$defs/rankedChw"}
+    },
+    "skipped": {
+      "type": "array",
+      "description": "CHWs of the pool active in the month that cannot be placed: their row lacks the active peer-pool key or the ranking unit (c30_supervisor_area_uuid). Not in ranking.",
+      "items": {"$ref": "#/$defs/skippedChw"}
     }
   },
   "$defs": {
+    "skippedChw": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chw_id", "reason"],
+      "properties": {
+        "chw_id": {"type": "string"},
+        "reason": {"enum": ["missing_peer_pool_key", "missing_ranking_unit"]}
+      }
+    },
     "rankedChw": {
       "type": "object",
       "additionalProperties": false,
@@ -93,9 +107,9 @@
       ],
       "properties": {
         "country": {"type": "string", "description": "e.g. mali, rci"},
-        "c10_site_uuid": {"type": "string"},
+        "c10_site_uuid": {"type": ["string", "null"]},
         "c10_site_name": {"type": ["string", "null"]},
-        "c20_health_area_uuid": {"type": "string"},
+        "c20_health_area_uuid": {"type": ["string", "null"]},
         "c20_health_area_name": {"type": ["string", "null"]},
         "c30_supervisor_area_uuid": {"type": "string"},
         "c30_supervisor_area_name": {"type": ["string", "null"]},

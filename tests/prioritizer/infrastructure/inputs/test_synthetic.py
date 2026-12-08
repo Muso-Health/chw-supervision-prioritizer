@@ -51,7 +51,7 @@ def test_values_are_plausible() -> None:
 
 
 def test_each_site_belongs_to_one_country_with_a_mix_of_mali_and_rci() -> None:
-    countries: dict[str, set[str]] = defaultdict(set)
+    countries: dict[str | None, set[str]] = defaultdict(set)
     for row in generate_rows(seed=7, end=END):
         countries[row.placement.site_uuid].add(row.placement.country)
 

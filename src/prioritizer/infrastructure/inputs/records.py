@@ -1,7 +1,8 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import date, datetime
 from typing import Any
 
+from prioritizer.application.errors import InputsUnavailable
 from prioritizer.domain.config import SLOTS
 from prioritizer.domain.inputs import ChwMonth, ChwPlacement, Month
 
@@ -53,9 +54,14 @@ def _number(slot: str, raw: Any) -> float | None:
         raise ValueError(f"{slot}: not a number: {raw!r}") from exc
 
 
+NOT_NULL = ("month", "country", "c40_chw_id", "definition_created_at", "computed_at")
+
+
 def row_from_record(record: Mapping[str, Any]) -> ChwMonth:
-    """A row of the fact table. The NOT NULL columns and the hierarchy levels used as pool or
-    ranking unit must be present; ValueError names the offending column."""
+    """A row of the fact table. A null NOT NULL column is a pipeline error: ValueError names it.
+    Every other column may be null and is carried as None."""
+    for column in NOT_NULL:
+        _required(record, column)
     return ChwMonth(
         month=_month(_required(record, "month")),
         chw_id=str(_required(record, "c40_chw_id")),
@@ -64,18 +70,26 @@ def row_from_record(record: Mapping[str, Any]) -> ChwMonth:
             chw_area_uuid=_optional(record.get("c40_chw_area_uuid")),
             chw_area_name=_optional(record.get("c40_chw_area_name")),
             cscom_area=_optional(record.get("cscom_area")),
-            supervisor_area_uuid=str(_required(record, "c30_supervisor_area_uuid")),
+            supervisor_area_uuid=_optional(record.get("c30_supervisor_area_uuid")),
             supervisor_area_name=_optional(record.get("c30_supervisor_area_name")),
             supervisor_uuid=_optional(record.get("c30_supervisor_uuid")),
             supervisor_name=_optional(record.get("c30_supervisor_name")),
-            health_area_uuid=str(_required(record, "c20_health_area_uuid")),
+            health_area_uuid=_optional(record.get("c20_health_area_uuid")),
             health_area_name=_optional(record.get("c20_health_area_name")),
-            site_uuid=str(_required(record, "c10_site_uuid")),
+            site_uuid=_optional(record.get("c10_site_uuid")),
             site_name=_optional(record.get("c10_site_name")),
             country=str(_required(record, "country")),
         ),
         values={slot: _number(slot, record.get(slot)) for slot in SLOTS},
     )
+
+
+def rows_from_records(records: Iterable[Mapping[str, Any]]) -> list[ChwMonth]:
+    """Maps a read; a record breaking a NOT NULL column makes the inputs unavailable."""
+    try:
+        return [row_from_record(r) for r in records]
+    except ValueError as exc:
+        raise InputsUnavailable(f"malformed input row: {exc}") from exc
 
 
 def _timestamp(value: datetime) -> str:

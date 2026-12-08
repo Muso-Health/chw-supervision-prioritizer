@@ -73,6 +73,7 @@ async def test_responses_validate_and_keep_their_invariants(model: str) -> None:
 
     validator("prioritize_response").validate(body)
     assert body["ranking"]
+    assert body["skipped"] == []
     for item in body["ranking"]:
         contributions = [c["contribution"] for c in item["contributions"]]
         assert contributions == sorted(contributions, reverse=True)

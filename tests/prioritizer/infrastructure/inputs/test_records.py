@@ -88,18 +88,36 @@ def test_carries_the_country() -> None:
     assert row_from_record(record(country="rci")).placement.country == "rci"
 
 
-@pytest.mark.parametrize("column", ["country", "c40_chw_id", "month"])
-def test_rejects_a_missing_not_null_column(column: str) -> None:
+NOT_NULL = ("month", "country", "c40_chw_id", "definition_created_at", "computed_at")
+
+
+@pytest.mark.parametrize("column", NOT_NULL)
+def test_rejects_a_null_not_null_column(column: str) -> None:
     with pytest.raises(ValueError, match=column):
         row_from_record(record(**{column: None}))
+
+
+@pytest.mark.parametrize("column", NOT_NULL)
+def test_rejects_a_record_without_a_not_null_column(column: str) -> None:
+    incomplete = record()
+    del incomplete[column]
+    with pytest.raises(ValueError, match=column):
+        row_from_record(incomplete)
 
 
 @pytest.mark.parametrize(
-    "column", ["c10_site_uuid", "c20_health_area_uuid", "c30_supervisor_area_uuid"]
+    ("column", "field"),
+    [
+        ("c10_site_uuid", "site_uuid"),
+        ("c20_health_area_uuid", "health_area_uuid"),
+        ("c30_supervisor_area_uuid", "supervisor_area_uuid"),
+        ("c40_chw_area_uuid", "chw_area_uuid"),
+        ("cscom_area", "cscom_area"),
+        ("c30_supervisor_name", "supervisor_name"),
+    ],
 )
-def test_rejects_a_row_without_a_pool_or_ranking_level(column: str) -> None:
-    with pytest.raises(ValueError, match=column):
-        row_from_record(record(**{column: None}))
+def test_carries_a_null_hierarchy_column_as_none(column: str, field: str) -> None:
+    assert getattr(row_from_record(record(**{column: None})).placement, field) is None
 
 
 def test_a_missing_chw_area_stays_missing() -> None:

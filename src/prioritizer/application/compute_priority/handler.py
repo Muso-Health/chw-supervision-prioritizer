@@ -5,6 +5,7 @@ from prioritizer.application.compute_priority.response import (
     HierarchyView,
     PrioritizeResponse,
     RankedChwView,
+    SkippedChwView,
 )
 from prioritizer.application.errors import InvalidRequest, PoolNotFound
 from prioritizer.application.ports.clock import Clock
@@ -42,18 +43,19 @@ class ComputePriority:
         rows = await self._inputs.read(
             config.peer_pool_level, command.pool_id, month.window(self._history_months)
         )
-        if not any(r.month == month for r in rows):
-            raise PoolNotFound(
-                f"no inputs for {config.peer_pool_level}={command.pool_id} in {month}"
-            )
-        ranking = rank_pool(
+        result = rank_pool(
             config,
             rows,
             month,
             predictor,
+            pool_id=command.pool_id,
             excluded=frozenset(excluded),
             chw_ids=None if command.chw_ids is None else frozenset(command.chw_ids),
         )
+        if not result.found:
+            raise PoolNotFound(
+                f"no inputs for {config.peer_pool_level}={command.pool_id} in {month}"
+            )
         return PrioritizeResponse(
             month=str(month),
             pool_level=config.peer_pool_level,
@@ -62,7 +64,8 @@ class ComputePriority:
             excluded_criteria=excluded,
             config_version=config.config_version,
             generated_at=self._clock.now(),
-            ranking=tuple(_view(r) for r in ranking),
+            ranking=tuple(_view(r) for r in result.ranking),
+            skipped=tuple(SkippedChwView(s.chw_id, s.reason) for s in result.skipped),
         )
 
 
@@ -114,7 +117,7 @@ def _view(r: RankedChw) -> RankedChwView:
             c10_site_name=r.placement.site_name,
             c20_health_area_uuid=r.placement.health_area_uuid,
             c20_health_area_name=r.placement.health_area_name,
-            c30_supervisor_area_uuid=r.placement.supervisor_area_uuid,
+            c30_supervisor_area_uuid=r.ranking_unit_id,
             c30_supervisor_area_name=r.placement.supervisor_area_name,
             c30_supervisor_uuid=r.placement.supervisor_uuid,
             c30_supervisor_name=r.placement.supervisor_name,

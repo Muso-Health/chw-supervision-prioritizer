@@ -54,7 +54,7 @@ def test_exports_the_fake_readers_rows_to_bigquery_with_the_settings_defaults(
     settings = Settings()
     end = Month.parse(settings.fake_end_month)
     reader = Container.from_settings(settings).inputs_reader
-    sites = {r.placement.site_uuid for r in loaded}
+    sites = {s for r in loaded if (s := r.placement.site_uuid) is not None}
     expected = [row for site in sorted(sites) for row in await_read(reader, site, end.window(24))]
     assert sorted(loaded, key=_key) == sorted(expected, key=_key)
     assert {r.placement.country for r in loaded} == {"mali", "rci"}

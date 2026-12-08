@@ -56,9 +56,9 @@ class RankingUnitOut(BaseModel):
 
 class HierarchyOut(BaseModel):
     country: str
-    c10_site_uuid: str
+    c10_site_uuid: str | None
     c10_site_name: str | None
-    c20_health_area_uuid: str
+    c20_health_area_uuid: str | None
     c20_health_area_name: str | None
     c30_supervisor_area_uuid: str
     c30_supervisor_area_name: str | None
@@ -81,6 +81,12 @@ class RankedChwOut(BaseModel):
     hierarchy: HierarchyOut
 
 
+class SkippedChwOut(BaseModel):
+    chw_id: str
+    reason: str
+
+
 class PrioritizeOut(BaseModel):
     query: QueryOut
     ranking: list[RankedChwOut]
+    skipped: list[SkippedChwOut]

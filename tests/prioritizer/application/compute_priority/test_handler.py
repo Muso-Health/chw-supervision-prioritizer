@@ -40,9 +40,15 @@ CONFIG = PrioritizerConfig.from_mapping(
 )
 
 
-def row(chw: str, month: Month = M, site: str = "site1", **values: float | None) -> ChwMonth:
+def row(
+    chw: str,
+    month: Month = M,
+    site: str | None = "site1",
+    area: str | None = "s1",
+    **values: float | None,
+) -> ChwMonth:
     placement = ChwPlacement(
-        "a", None, None, "s1", "Area 1", None, None, "h", None, site, None, "rci"
+        "a", None, None, area, "Area 1", None, None, "h", None, site, None, "rci"
     )
     return ChwMonth(month, chw, None, placement, values)
 
@@ -54,7 +60,8 @@ class StubReader:
 
     async def read(self, pool_level: str, pool_id: str, months: Sequence[Month]) -> list[ChwMonth]:
         self.calls.append((pool_level, pool_id, tuple(months)))
-        return [r for r in self.rows if r.level(pool_level) == pool_id and r.month in months]
+        members = {r.chw_id for r in self.rows if r.level(pool_level) == pool_id}
+        return [r for r in self.rows if r.chw_id in members and r.month in months]
 
 
 class StubConfig:
@@ -175,3 +182,40 @@ async def test_an_invalid_config_surfaces_as_config_invalid() -> None:
 
     with pytest.raises(ConfigInvalid):
         await compute(PrioritizeCommand(pool_id="site1", month="2026-04"))
+
+
+async def test_unplaceable_chws_are_skipped_and_the_rest_ranked() -> None:
+    rows = [
+        row("a", i1=0.2, i2=0.4),
+        row("b", area=None, i1=0.9, i2=0.9),
+        row("c", month=M.minus(1), i1=0.5, i2=0.5),
+        row("c", site=None, i1=0.5, i2=0.5),
+    ]
+    compute, _ = handler(rows)
+
+    response = await compute(PrioritizeCommand(pool_id="site1", month="2026-04"))
+
+    assert [r.chw_id for r in response.ranking] == ["a"]
+    assert [(s.chw_id, s.reason) for s in response.skipped] == [
+        ("b", "missing_ranking_unit"),
+        ("c", "missing_peer_pool_key"),
+    ]
+
+
+async def test_a_pool_whose_chws_are_all_skipped_answers_with_an_empty_ranking() -> None:
+    compute, _ = handler([row("b", area=None, i1=0.9, i2=0.9)])
+
+    response = await compute(PrioritizeCommand(pool_id="site1", month="2026-04"))
+
+    assert response.ranking == ()
+    assert [s.chw_id for s in response.skipped] == ["b"]
+
+
+async def test_a_ranked_chw_carries_null_hierarchy_fields_as_none() -> None:
+    compute, _ = handler([row("a", i1=0.2, i2=0.4)])
+
+    [ranked] = (await compute(PrioritizeCommand(pool_id="site1", month="2026-04"))).ranking
+
+    assert ranked.chw_name is None
+    assert ranked.hierarchy.c10_site_name is None
+    assert "partial_data" in ranked.flags

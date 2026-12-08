@@ -28,6 +28,7 @@ async def test_queries_the_pool_and_window_with_parameters() -> None:
     sql, params = runner.calls[0]
     assert "`proj.ds.chw_priority_inputs`" in sql
     assert "c10_site_uuid = @pool_id" in sql
+    assert "c40_chw_id IN (" in sql
     assert "site1" not in sql
     assert params == {"pool_id": "site1", "start": "2026-02-01", "end": "2026-04-01"}
     assert "QUALIFY" in sql
@@ -61,6 +62,18 @@ async def test_selects_the_canonical_columns_in_order() -> None:
 
 
 async def test_a_malformed_row_is_unavailable() -> None:
-    reader = BigQueryInputsReader(RecordingRunner([record(country=None)]), table="p.d.t")
-    with pytest.raises(InputsUnavailable, match="country"):
+    reader = BigQueryInputsReader(RecordingRunner([record(computed_at=None)]), table="p.d.t")
+    with pytest.raises(InputsUnavailable, match="computed_at"):
         await reader.read("c10_site_uuid", "site1", Month(2026, 4).window(1))
+
+
+async def test_returns_the_pool_chws_rows_even_without_the_pool_key() -> None:
+    runner = RecordingRunner([record(), record(c10_site_uuid=None, c40_chw_id="chw2")])
+    reader = BigQueryInputsReader(runner, table="p.d.t")
+
+    rows = await reader.read("c10_site_uuid", "site1", Month(2026, 4).window(1))
+
+    sql = runner.calls[0][0]
+    membership = sql[sql.index("c40_chw_id IN (") :]
+    assert "c10_site_uuid = @pool_id" in membership
+    assert [r.placement.site_uuid for r in rows] == ["site1", None]

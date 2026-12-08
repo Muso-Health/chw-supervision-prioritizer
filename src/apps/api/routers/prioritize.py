@@ -18,6 +18,7 @@ from apps.api.schemas.prioritize import (
     QueryOut,
     RankedChwOut,
     RankingUnitOut,
+    SkippedChwOut,
 )
 from config.container import Container, build_compute_priority
 from prioritizer.application.compute_priority.command import PrioritizeCommand
@@ -161,6 +162,7 @@ def _out(response: PrioritizeResponse) -> PrioritizeOut:
             )
             for r in response.ranking
         ],
+        skipped=[SkippedChwOut(chw_id=s.chw_id, reason=s.reason) for s in response.skipped],
     )
 
 

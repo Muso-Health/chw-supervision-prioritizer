@@ -1,6 +1,6 @@
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from functools import total_ordering
 
 _MONTH = re.compile(r"(\d{4})-(\d{2})")
@@ -49,13 +49,13 @@ class ChwPlacement:
     chw_area_uuid: str | None
     chw_area_name: str | None
     cscom_area: str | None
-    supervisor_area_uuid: str
+    supervisor_area_uuid: str | None
     supervisor_area_name: str | None
     supervisor_uuid: str | None
     supervisor_name: str | None
-    health_area_uuid: str
+    health_area_uuid: str | None
     health_area_name: str | None
-    site_uuid: str
+    site_uuid: str | None
     site_name: str | None
     country: str
 
@@ -77,9 +77,15 @@ class ChwMonth:
     placement: ChwPlacement
     values: Mapping[str, float | None] = field(default_factory=dict)
 
-    def level(self, pool_level: str) -> str:
-        value: str = getattr(self.placement, _LEVELS[pool_level])
+    def level(self, pool_level: str) -> str | None:
+        value: str | None = getattr(self.placement, _LEVELS[pool_level])
         return value
+
+    @property
+    def hierarchy_complete(self) -> bool:
+        """Every name and id is present (country is NOT NULL)."""
+        p = self.placement
+        return self.chw_name is not None and all(getattr(p, f.name) is not None for f in fields(p))
 
     def value(self, slot: str) -> float | None:
         return self.values.get(slot)
