@@ -35,3 +35,18 @@ def test_the_design_doc_covers_its_sections() -> None:
         "Defaults",
     ):
         assert heading in text
+
+
+def test_the_readme_documents_a_standard_local_setup() -> None:
+    text = (ROOT / "README.md").read_text()
+    for step in (
+        "python3.12 -m venv .venv",
+        "python -m ensurepip --upgrade",
+        "python -m pip install --upgrade pip",
+        'pip install -e ".[dev]"',
+        "python scripts/gate.py full",
+        "uvicorn main:app --app-dir src",
+        "python3.12-venv",
+    ):
+        assert step in text
+    assert "data-catalog-engine" not in text
