@@ -1,4 +1,4 @@
-"""Deterministic synthetic rows of `chw_priority_inputs`, so the pipeline runs without
+"""Deterministic synthetic rows of the inputs fact table, so the pipeline runs without
 BigQuery. Each CHW carries a latent need in [0, 1] that drifts month to month; every slot is
 drawn around it, so the components agree more often than not."""
 
@@ -12,6 +12,7 @@ from prioritizer.domain.inputs import ChwMonth, ChwPlacement, Month
 from prioritizer.infrastructure.inputs.records import record_from_row
 
 COUNTRIES = ("mali", "rci")
+FAKE_MONTHS = 12
 DEFINITION_CREATED_AT = datetime(2025, 1, 1, tzinfo=UTC)
 
 _NAMESPACE = uuid.UUID("6f1c2a1e-3b7d-4e55-9b0a-0c8d1e2f3a4b")

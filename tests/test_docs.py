@@ -50,3 +50,9 @@ def test_the_readme_documents_a_standard_local_setup() -> None:
     ):
         assert step in text
     assert "data-catalog-engine" not in text
+
+
+def test_the_readme_documents_the_bigquery_seed_export() -> None:
+    text = (ROOT / "README.md").read_text()
+    assert "python scripts/seed_fake_inputs.py --to-bigquery" in text
+    assert 'pip install -e ".[dev,bigquery]"' in text

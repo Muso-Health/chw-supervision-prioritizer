@@ -1,7 +1,7 @@
 # chw-supervision-prioritizer
 
 Stateless service that ranks community health workers (CHWs) by predicted supervision
-priority. It reads monthly inputs (BigQuery `chw_priority_inputs`, or a synthetic fake),
+priority. It reads monthly inputs (a BigQuery fact table, or a synthetic fake),
 loads its scoring config (the catalog AI system's signed `own_instructions`, or
 `config.example.json`), and returns an explainable JSON ranking.
 
@@ -49,5 +49,23 @@ On Debian/Ubuntu with the deadsnakes Python 3.12, `ensurepip` ships in a separat
    pip install -e ".[dev]"
    python scripts/gate.py full
    ```
+
+## Seed BigQuery with the synthetic inputs
+
+One command loads the same synthetic rows the fake reader serves (12 months to
+`PRIORITIZER_FAKE_END_MONTH`, sites in mali and rci) into BigQuery. It creates the dataset
+(location `EU` unless `--location`) and the partitioned, clustered table when missing, then
+appends; `--replace` overwrites the table's rows instead. It refuses a table whose schema is
+not the canonical one. Needs the optional extra and application default credentials
+(`gcloud auth application-default login`, run by you):
+
+```bash
+pip install -e ".[dev,bigquery]"
+python scripts/seed_fake_inputs.py --to-bigquery --project <project> --dataset <dataset>
+```
+
+`--project`, `--dataset` and `--table` default to `PRIORITIZER_BIGQUERY_PROJECT`,
+`PRIORITIZER_BIGQUERY_DATASET` and `PRIORITIZER_BIGQUERY_TABLE`
+(`mali_rci_c40_chw_level_supervision_priority_inputs`).
 
 Architecture rules: `CLAUDE.md`. Design: `docs/design/prioritizer-design.md`.

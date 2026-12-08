@@ -18,7 +18,7 @@ from prioritizer.infrastructure.inputs.bigquery_reader import (
     bigquery_query_runner,
 )
 from prioritizer.infrastructure.inputs.fake_reader import FakeInputsReader
-from prioritizer.infrastructure.inputs.synthetic import generate_rows
+from prioritizer.infrastructure.inputs.synthetic import FAKE_MONTHS, generate_rows
 
 
 def build_config_provider(settings: Settings) -> ConfigProvider:
@@ -47,7 +47,7 @@ def build_inputs_reader(settings: Settings) -> InputsReader:
     if settings.fake_inputs_path is not None:
         return FakeInputsReader.from_file(settings.fake_inputs_path)
     end = Month.parse(settings.fake_end_month)
-    return FakeInputsReader(generate_rows(seed=settings.fake_seed, end=end, months=12))
+    return FakeInputsReader(generate_rows(seed=settings.fake_seed, end=end, months=FAKE_MONTHS))
 
 
 @dataclass(frozen=True, slots=True)
