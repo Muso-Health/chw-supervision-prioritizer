@@ -146,11 +146,58 @@ def test_smoke_dry_run_prints_the_prioritize_call_with_the_credential_masked() -
     assert "printf '<redacted>'" in smoke_text()
 
 
+SMOKE_POOL = "08466f80-61e9-564b-85d1-576eca0531d8"
+
+
+def config_values(environment: str) -> dict[str, str]:
+    lines = (CONFIG / f"{environment}.env").read_text().splitlines()
+    pairs = (line.split("=", 1) for line in lines if line and not line.startswith("#"))
+    return {key: value for key, value in pairs}
+
+
+def test_test_smokes_a_known_pool_and_month_unless_the_environment_overrides() -> None:
+    values = config_values("test")
+    assert values["SMOKE_POOL_ID"] == "${SMOKE_POOL_ID:-" + SMOKE_POOL + "}"
+    assert values["SMOKE_MONTH"] == "${SMOKE_MONTH:-2026-11}"
+
+
+def test_the_test_smoke_body_is_a_valid_request() -> None:
+    schema = json.loads((ROOT / "src/apps/api/contract/prioritize_request.schema.json").read_text())
+    Draft202012Validator(schema).validate({"pool_id": SMOKE_POOL, "month": "2026-11"})
+
+
+def test_prod_smoke_pool_and_month_are_empty_unless_the_environment_sets_them() -> None:
+    values = config_values("prod")
+    assert values["SMOKE_POOL_ID"] == "${SMOKE_POOL_ID:-}"
+    assert values["SMOKE_MONTH"] == "${SMOKE_MONTH:-}"
+
+
 @pytest.mark.parametrize("environment", ["test", "prod"])
-def test_smoke_pool_and_month_can_come_from_the_environment(environment: str) -> None:
-    config = (CONFIG / f"{environment}.env").read_text()
-    assert "\nSMOKE_POOL_ID=${SMOKE_POOL_ID:-}\n" in config
-    assert "\nSMOKE_MONTH=${SMOKE_MONTH:-}\n" in config
+def test_every_project_reference_is_musohealth(environment: str) -> None:
+    values = config_values(environment)
+    assert values["PROJECT_ID"] == "musohealth"
+    assert values["BIGQUERY_PROJECT"] == "musohealth"
+    assert values["REGISTRY"] == "europe-west1-docker.pkg.dev/musohealth/services"
+    assert values["SERVICE_ACCOUNT"] == "chw-prioritizer-run@musohealth.iam.gserviceaccount.com"
+    assert "chw-prioritizer-test" not in str(values)
+    assert "chw-prioritizer-prod" not in str(values)
+
+
+@pytest.mark.parametrize("environment", ["test", "prod"])
+def test_each_environment_loads_the_config_file_baked_into_the_image(environment: str) -> None:
+    assert config_values(environment)["CONFIG_SOURCE"] == "file"
+    assert "COPY config.example.json ./" in (ROOT / "Dockerfile").read_text()
+
+
+@pytest.mark.parametrize("environment", ["test", "prod"])
+def test_each_environment_keeps_its_service_region_and_data_location(environment: str) -> None:
+    values = config_values(environment)
+    assert values["SERVICE"] == f"chw-supervision-prioritizer-{environment}"
+    assert values["REGION"] == "europe-west1"
+    assert values["IMAGE_NAME"] == "chw-supervision-prioritizer"
+    assert values["BIGQUERY_DATASET"] == "chw_priority"
+    assert values["TRIAL_CREDENTIAL_SECRET"] == "prioritizer-trial-credential"
+    assert values["CATALOG_API_KEY_SECRET"] == "prioritizer-catalog-api-key"
 
 
 @pytest.mark.parametrize("environment", ["test", "prod"])
