@@ -4,7 +4,14 @@ import pytest
 from pydantic import SecretStr
 
 from config.settings import Settings
-from tests.apps.api.support import CREDENTIAL, MONTH, SITE, SYNTHETIC, client
+from tests.apps.api.support import (
+    CREDENTIAL,
+    MONTH,
+    SITE,
+    SYNTHETIC,
+    client,
+    client_without_confirmed_config,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -174,6 +181,17 @@ async def test_an_unavailable_config_is_503() -> None:
 
     assert response.status_code == 503
     assert response.json()["code"] == "CONFIG_UNAVAILABLE"
+
+
+async def test_no_confirmed_catalog_config_is_a_typed_503() -> None:
+    async with client_without_confirmed_config() as http:
+        response = await http.post("/v1/prioritize", json=REQUEST)
+
+    assert response.status_code == 503
+    assert response.json() == {
+        "code": "CONFIG_NOT_FOUND",
+        "message": "AI system 'prioritizer' has no confirmed configuration",
+    }
 
 
 async def test_an_oversized_request_body_is_rejected() -> None:

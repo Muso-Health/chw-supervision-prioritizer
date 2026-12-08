@@ -6,7 +6,7 @@ hexagonal layers: a pure stdlib domain (normalization, specific component transf
 score, contributions, predictors, ranking), an application layer of one use case and its ports,
 infrastructure adapters (BigQuery or synthetic inputs; file or catalog config; system clock), and
 a FastAPI edge. No application database: inputs come from BigQuery, config from the catalog's
-signed `own_instructions` (or `config.example.json`), output is JSON. Tests: pytest, mypy strict,
+confirmed AI-system configuration (or `config.example.json`), output is JSON. Tests: pytest, mypy strict,
 ruff.
 
 ## REPO GUARD
@@ -133,10 +133,15 @@ config.container  ->  everything (the composition root)
 
 ## Catalog integration
 
-- The active `PrioritizerConfig` is the catalog AI system's signed `own_instructions` JSON.
-  `CatalogConfigProvider` reads `GET /service/ai-systems/{slug}` with `X-API-Key`, takes the
-  highest version whose status is `confirmed`, and fetches
-  `GET /service/ai-systems/{slug}/versions/{version}`.
+- The active `PrioritizerConfig` is the configuration of the catalog AI system's last
+  confirmed version. `CatalogConfigProvider` reads `GET /service/ai-systems/{slug}/configuration`
+  (slug: `PRIORITIZER_CATALOG_AI_SYSTEM_SLUG`) with `X-API-Key` (capability
+  `READ_AI_SYSTEM_CONFIGURATIONS`), checks the envelope's slug and maps `configuration` onto
+  the internal model, which stays the source of truth.
+- RULE: a 404 from the catalog is `ConfigNotFound` -> 503 `CONFIG_NOT_FOUND`; auth, transport
+  and envelope failures are `ConfigUnavailable` -> 503 `CONFIG_UNAVAILABLE`, never a 500 and
+  never the key in a message (`test_catalog_config_provider.py`, `test_prioritize.py`,
+  `test_health.py`).
 - RULE: tests never touch the network or BigQuery. Every external adapter has a fake chosen by a
   setting (or injected, like the seed export's `Warehouse`); HTTP clients are tested over
   `httpx.MockTransport`.

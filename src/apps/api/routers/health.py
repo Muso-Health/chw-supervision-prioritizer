@@ -5,7 +5,7 @@ from apps.api.errors import ApiError, ErrorCode
 from apps.api.schemas.health import HealthResponse, ReadyResponse, VersionResponse
 from apps.api.version import API_VERSION
 from prioritizer.application.active_config import read_active_config
-from prioritizer.application.errors import ConfigInvalid, ConfigUnavailable
+from prioritizer.application.errors import ConfigInvalid, ConfigNotFound, ConfigUnavailable
 
 router = APIRouter(tags=["health"])
 
@@ -24,6 +24,10 @@ async def health(container: ContainerDep) -> HealthResponse:
 async def ready(container: ContainerDep) -> ReadyResponse:
     try:
         view = await container.query(read_active_config)
+    except ConfigNotFound as exc:
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.CONFIG_NOT_FOUND, str(exc)
+        ) from exc
     except ConfigUnavailable as exc:
         raise ApiError(
             status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.CONFIG_UNAVAILABLE, str(exc)

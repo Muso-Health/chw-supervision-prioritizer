@@ -6,6 +6,10 @@ class ConfigUnavailable(ApplicationError):
     pass
 
 
+class ConfigNotFound(ConfigUnavailable):
+    """The config source holds no active config (e.g. no confirmed catalog configuration)."""
+
+
 class InputsUnavailable(ApplicationError):
     pass
 

@@ -25,6 +25,7 @@ from prioritizer.application.compute_priority.command import PrioritizeCommand
 from prioritizer.application.compute_priority.response import PrioritizeResponse
 from prioritizer.application.errors import (
     ConfigInvalid,
+    ConfigNotFound,
     ConfigUnavailable,
     InputsUnavailable,
     InvalidRequest,
@@ -190,6 +191,10 @@ async def prioritize(request: Request, container: ContainerDep) -> Response:
         ) from exc
     except PoolNotFound as exc:
         raise ApiError(status.HTTP_404_NOT_FOUND, ErrorCode.POOL_NOT_FOUND, str(exc)) from exc
+    except ConfigNotFound as exc:
+        raise ApiError(
+            status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.CONFIG_NOT_FOUND, str(exc)
+        ) from exc
     except ConfigUnavailable as exc:
         raise ApiError(
             status.HTTP_503_SERVICE_UNAVAILABLE, ErrorCode.CONFIG_UNAVAILABLE, str(exc)

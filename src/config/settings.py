@@ -4,6 +4,8 @@ from typing import Literal, Self
 from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+PLACEHOLDER_PREFIX = "REPLACE_WITH_"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="PRIORITIZER_", extra="ignore")
@@ -39,6 +41,11 @@ class Settings(BaseSettings):
             ]
             if missing:
                 raise ValueError(f"config_source=catalog needs {', '.join(missing)}")
+            if str(self.catalog_ai_system_slug).startswith(PLACEHOLDER_PREFIX):
+                raise ValueError(
+                    "config_source=catalog needs a real PRIORITIZER_CATALOG_AI_SYSTEM_SLUG, "
+                    "not the deploy config placeholder"
+                )
         if self.inputs_source == "bigquery":
             missing = [
                 f"PRIORITIZER_{name.upper()}"

@@ -167,3 +167,32 @@ def test_pinned_secret_versions_are_documented() -> None:
     rows = items()
     [pinned] = [r for r in rows if "pin deploy secret versions" in str(r[2]).lower()]
     assert pinned[4] == "done"
+
+
+def test_the_catalog_configuration_read_is_documented_and_tracked() -> None:
+    design = (ROOT / "docs/design/prioritizer-design.md").read_text()
+    for term in (
+        "GET /service/ai-systems/{slug}/configuration",
+        "READ_AI_SYSTEM_CONFIGURATIONS",
+        "CONFIG_NOT_FOUND",
+        "PRIORITIZER_CATALOG_AI_SYSTEM_SLUG",
+    ):
+        assert term in design
+    assert "/versions/{version}" not in design
+    assert "/configuration" in (ROOT / "CLAUDE.md").read_text()
+
+    rows = {r[0]: r for r in items(SERVICE_BACKLOG)}
+    assert "/configuration" in str(rows["P9-07"][2])
+    assert rows["P9-07"][4] == "done"
+    switch_task = "switch the deployed config_source"
+    [switch] = [r for r in rows.values() if switch_task in str(r[2]).lower()]
+    assert switch[4] == "pending"
+
+
+def test_the_example_config_uses_indicator_slugs() -> None:
+    import json
+    import re
+
+    config = json.loads((ROOT / "config.example.json").read_text())
+    for component in config["components"]:
+        assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", component["indicator_id"])

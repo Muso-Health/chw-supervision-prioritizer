@@ -11,7 +11,8 @@ It is one bounded context, `prioritizer`, deployed as a **stateless** HTTP servi
 - inputs: the monthly fact table `mali_rci_c40_chw_level_supervision_priority_inputs`
   (BigQuery; the name is a setting);
 - config: the scoring model, governed in the data catalog as the AI system's signed
-  `own_instructions` (a local `config.example.json` is the fallback for development);
+  configuration, read from `/service/ai-systems/{slug}/configuration` (a local
+  `config.example.json` is the fallback for development);
 - output: a JSON ranking, synchronously, per request.
 
 **Persistence.** There is no application database. Nothing the service computes has to
@@ -251,18 +252,25 @@ parameters validated. An invalid config is never used: readiness reports `CONFIG
 
 ### 4.2 Source of truth
 
-The active config is the catalog AI system's **signed `own_instructions`** JSON:
+The active config is the configuration of the catalog AI system's **last confirmed
+version**:
 
-- editing the scoring model = publishing a new AI-system definition version whose
-  `own_instructions` holds the new config; signing both stages confirms it;
-- **active = the highest confirmed version**; pending versions are ignored;
-- each component's `indicator_id` references a catalog indicator, so the catalog knows which
+- editing the scoring model = publishing a new AI-system version carrying the new
+  configuration; signing both stages confirms it; pending versions are ignored;
+- each component's `indicator_id` is a catalog **indicator slug**, so the catalog knows which
   indicators feed the AI system;
-- the service reads it through the catalog `/service` API with a service-account API key:
-  `GET /service/ai-systems/{slug}` (version history) then
-  `GET /service/ai-systems/{slug}/versions/{version}` (definition with `own_instructions`);
-  cached 60 s per instance;
-- `config_version` is echoed in every response for traceability.
+- the service reads it with one call, `GET /service/ai-systems/{slug}/configuration`, sending
+  the service API key in `X-API-Key`; the key needs the `READ_AI_SYSTEM_CONFIGURATIONS`
+  capability. The slug is `PRIORITIZER_CATALOG_AI_SYSTEM_SLUG`. The response is an envelope
+  `{slug, version, archived, configuration}`; the provider checks the slug, maps
+  `configuration` field for field onto `PrioritizerConfig` (only contract fields pass; without
+  `config_version` the envelope `version` is used) and validates it like any config;
+- errors: 404 (`AI_SYSTEM_CONFIGURATION_NOT_FOUND`: nothing confirmed, or the confirmed
+  version has no configuration) answers **503 `CONFIG_NOT_FOUND`** on `POST /v1/prioritize`
+  and `/health/ready`, since the service cannot rank without a config; 401/403 (missing
+  capability), other statuses, transport failures and malformed envelopes answer 503
+  `CONFIG_UNAVAILABLE`; a configuration that breaks the config rules is `CONFIG_INVALID`;
+- cached 60 s per instance; `config_version` is echoed in every response for traceability.
 
 ## 5. Catalog integration
 
@@ -293,11 +301,16 @@ redirected.
 Registration (reference only):
 
 1. `POST /ai-systems` with the definition (purpose, input, output, limits, output review,
-   components, `own_instructions` = the config JSON).
+   components, and the version's configuration = the config JSON).
 2. Sign both validation stages of the version, which confirms it.
 3. `PUT /ai-systems/{slug}/manifest-url` with `https://<host>/.well-known/ai-system-manifest.json`.
 4. `PUT /ai-systems/{slug}/trial-settings` with the credential header value.
-5. Issue a `/service` API key for the service account the prioritizer uses to read its config.
+5. Issue a `/service` API key with the `READ_AI_SYSTEM_CONFIGURATIONS` capability for the
+   service account the prioritizer uses to read its config; store it in Secret Manager as
+   `CATALOG_API_KEY_SECRET`.
+6. Put the AI system's slug in `CATALOG_AI_SYSTEM_SLUG` of the deploy configs (a
+   `REPLACE_WITH_…` placeholder until then: the settings and `promote.sh` refuse
+   `CONFIG_SOURCE=catalog` with it) and switch `CONFIG_SOURCE` to `catalog`.
 
 ## 6. Output contract
 
@@ -411,7 +424,9 @@ Chosen where unspecified:
 | Credential | required on every `POST /v1/prioritize` when configured; open when unset (local only) |
 | Trial body | `text` field, multipart or form-urlencoded |
 | Request size | ≤ 256 KiB |
-| Catalog config | highest confirmed version, cached 60 s |
+| Catalog config | last confirmed version's configuration via `/configuration`, cached 60 s |
+| Archived AI system | its last confirmed configuration is still used (`archived` is not checked) |
+| No confirmed configuration | 503 `CONFIG_NOT_FOUND` (typed `ConfigNotFound`, a kind of `ConfigUnavailable`) |
 | Recomputed months | latest `computed_at` wins |
 | Synthetic data | seed 7, ending 2026-11, 12 months, 3 sites × 2 health areas × 2 supervision areas × 5 CHWs |
 | Synthetic countries | site `s` in `("mali", "rci")[(s - 1) % 2]`: sites 1 and 3 mali, site 2 rci |

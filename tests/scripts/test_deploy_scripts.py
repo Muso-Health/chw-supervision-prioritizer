@@ -218,3 +218,19 @@ def test_the_bigquery_table_is_mapped_like_the_dataset() -> None:
     body = text()
     assert 'env_vars+=",PRIORITIZER_BIGQUERY_DATASET=${BIGQUERY_DATASET}"' in body
     assert 'env_vars+=",PRIORITIZER_BIGQUERY_TABLE=${BIGQUERY_TABLE}"' in body
+
+
+@pytest.mark.parametrize("environment", ["test", "prod"])
+def test_the_ai_system_slug_is_a_placeholder_until_registration(environment: str) -> None:
+    assert config_values(environment)["CATALOG_AI_SYSTEM_SLUG"] == (
+        "REPLACE_WITH_CATALOG_AI_SYSTEM_SLUG"
+    )
+
+
+def test_promote_refuses_the_catalog_source_with_the_placeholder_slug() -> None:
+    body = text()
+    guard = body.index(
+        '"${CONFIG_SOURCE}" == "catalog" && "${CATALOG_AI_SYSTEM_SLUG}" == REPLACE_WITH_*'
+    )
+    assert guard < body.index("\nbuild\n")
+    assert "exit 1" in body[guard : guard + 300]

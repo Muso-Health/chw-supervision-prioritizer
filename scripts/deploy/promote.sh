@@ -31,6 +31,12 @@ export DRY_RUN
 # shellcheck source=/dev/null
 source "${DEPLOY_DIR}/config/${ENVIRONMENT}.env"
 
+if [[ "${CONFIG_SOURCE}" == "catalog" && "${CATALOG_AI_SYSTEM_SLUG}" == REPLACE_WITH_* ]]; then
+  printf 'ERROR: CONFIG_SOURCE=catalog needs a real CATALOG_AI_SYSTEM_SLUG in config/%s.env\n' \
+    "${ENVIRONMENT}" >&2
+  exit 1
+fi
+
 TAG="$(git -C "${REPO_ROOT}" rev-parse --short=12 HEAD)"
 IMAGE="${REGISTRY}/${IMAGE_NAME}:${TAG}"
 

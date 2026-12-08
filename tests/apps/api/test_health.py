@@ -6,6 +6,7 @@ from apps.api.app import create_app
 from apps.api.version import API_VERSION
 from config.container import Container
 from config.settings import Settings
+from tests.apps.api.support import client_without_confirmed_config
 
 
 def client(settings: Settings | None = None) -> AsyncClient:
@@ -50,6 +51,13 @@ async def test_not_ready_when_the_config_cannot_load() -> None:
         response = await http.get("/health/ready")
     assert response.status_code == 503
     assert response.json()["code"] == "CONFIG_UNAVAILABLE"
+
+
+async def test_not_ready_without_a_confirmed_catalog_config() -> None:
+    async with client_without_confirmed_config() as http:
+        response = await http.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["code"] == "CONFIG_NOT_FOUND"
 
 
 async def test_not_ready_when_the_config_is_invalid(tmp_path: Path) -> None:

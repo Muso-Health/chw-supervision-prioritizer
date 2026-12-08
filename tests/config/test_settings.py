@@ -1,4 +1,5 @@
 import pytest
+from pydantic import SecretStr
 
 from config.settings import Settings
 
@@ -38,3 +39,18 @@ def test_the_bigquery_source_refuses_an_empty_table() -> None:
         Settings(
             inputs_source="bigquery", bigquery_project="p", bigquery_dataset="d", bigquery_table=""
         )
+
+
+def test_the_catalog_source_refuses_the_placeholder_ai_system_slug() -> None:
+    with pytest.raises(ValueError, match="PRIORITIZER_CATALOG_AI_SYSTEM_SLUG"):
+        Settings(
+            config_source="catalog",
+            catalog_base_url="https://catalog.test",
+            catalog_api_key=SecretStr("k"),
+            catalog_ai_system_slug="REPLACE_WITH_CATALOG_AI_SYSTEM_SLUG",
+        )
+
+
+def test_the_file_source_ignores_the_placeholder_ai_system_slug() -> None:
+    settings = Settings(catalog_ai_system_slug="REPLACE_WITH_CATALOG_AI_SYSTEM_SLUG")
+    assert settings.config_source == "file"
