@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chw-supervision-prioritizer/schema/prioritize_response.schema.json",
+  "title": "PrioritizeResponse",
+  "description": "Predicted supervision-priority ranking. Per CHW: sum(contribution) == priority_score, contributions sorted by contribution desc, weights renormalized over the present components.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["query", "ranking"],
+  "properties": {
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["month", "pool", "model", "excluded_criteria", "generated_at", "config_version"],
+      "properties": {
+        "month": {"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"},
+        "pool": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["level", "id"],
+          "properties": {
+            "level": {"enum": ["c10_site_uuid", "c20_health_area_uuid", "c30_supervisor_area_uuid"]},
+            "id": {"type": "string"}
+          }
+        },
+        "model": {"enum": ["naive", "ewma", "holt"]},
+        "excluded_criteria": {"type": "array", "items": {"type": "string"}},
+        "generated_at": {"type": "string", "format": "date-time"},
+        "config_version": {"type": "string"}
+      }
+    },
+    "ranking": {
+      "type": "array",
+      "description": "Grouped by ranking unit (c30 supervisor area), then by rank.",
+      "items": {"$ref": "#/$defs/rankedChw"}
+    }
+  },
+  "$defs": {
+    "rankedChw": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "chw_id",
+        "chw_name",
+        "ranking_unit",
+        "rank",
+        "priority_score",
+        "flags",
+        "contributions",
+        "absent_criteria"
+      ],
+      "properties": {
+        "chw_id": {"type": "string"},
+        "chw_name": {"type": ["string", "null"]},
+        "ranking_unit": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["level", "id", "name"],
+          "properties": {
+            "level": {"const": "c30_supervisor_area_uuid"},
+            "id": {"type": "string"},
+            "name": {"type": ["string", "null"]}
+          }
+        },
+        "rank": {"type": "integer", "minimum": 1},
+        "priority_score": {"type": "number", "minimum": 0, "maximum": 1},
+        "flags": {
+          "type": "array",
+          "items": {"enum": ["short_history_fallback", "partial_data", "no_data"]}
+        },
+        "contributions": {"type": "array", "items": {"$ref": "#/$defs/contribution"}},
+        "absent_criteria": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "contribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["criterion", "indicator_id", "slot", "n", "weight", "contribution"],
+      "properties": {
+        "criterion": {"type": "string"},
+        "indicator_id": {"type": "string"},
+        "slot": {"type": "string", "pattern": "^i([1-9]|1[0-6])$"},
+        "n": {"type": "number", "minimum": 0, "maximum": 1},
+        "weight": {"type": "number", "minimum": 0, "maximum": 1},
+        "contribution": {"type": "number", "minimum": 0, "maximum": 1},
+        "breakdown": {
+          "type": ["object", "null"],
+          "additionalProperties": {"type": "number"}
+        }
+      }
+    }
+  }
+}

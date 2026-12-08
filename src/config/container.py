@@ -1,13 +1,16 @@
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Self
 
 import httpx
 
 from config.settings import Settings
+from prioritizer.application.compute_priority.handler import ComputePriority
+from prioritizer.application.ports.clock import Clock
 from prioritizer.application.ports.config_provider import ConfigProvider
 from prioritizer.application.ports.inputs_reader import InputsReader
 from prioritizer.domain.inputs import Month
+from prioritizer.infrastructure.clock import SystemClock
 from prioritizer.infrastructure.config.catalog_provider import CatalogConfigProvider
 from prioritizer.infrastructure.config.file_provider import FileConfigProvider
 from prioritizer.infrastructure.inputs.bigquery_reader import (
@@ -52,6 +55,7 @@ class Container:
     settings: Settings
     config_provider: ConfigProvider
     inputs_reader: InputsReader
+    clock: Clock
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Self:
@@ -59,7 +63,11 @@ class Container:
             settings=settings,
             config_provider=build_config_provider(settings),
             inputs_reader=build_inputs_reader(settings),
+            clock=SystemClock(),
         )
+
+    def with_clock(self, clock: Clock) -> Self:
+        return replace(self, clock=clock)
 
     @property
     def config_source(self) -> str:
@@ -69,5 +77,20 @@ class Container:
     def inputs_source(self) -> str:
         return self.settings.inputs_source
 
+    async def call[C, R](
+        self, build: Callable[["Container"], Callable[[C], Awaitable[R]]], command: C
+    ) -> R:
+        """Builds the handler from the container's ports and awaits it on the command."""
+        return await build(self)(command)
+
     async def query[R](self, read: Callable[[ConfigProvider], Awaitable[R]]) -> R:
         return await read(self.config_provider)
+
+
+def build_compute_priority(container: Container) -> ComputePriority:
+    return ComputePriority(
+        container.inputs_reader,
+        container.config_provider,
+        container.clock,
+        history_months=container.settings.history_months,
+    )

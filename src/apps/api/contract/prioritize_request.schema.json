@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chw-supervision-prioritizer/schema/prioritize_request.schema.json",
+  "title": "PrioritizeRequest",
+  "description": "Body of POST /v1/prioritize: JSON, or the `text` part of a multipart/form-data trial call.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["pool_id", "month"],
+  "properties": {
+    "pool_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "Value of the config's peer_pool_level column (default c10_site_uuid)."
+    },
+    "month": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "description": "Latest month of data, YYYY-MM; the ranking predicts the next supervision round."
+    },
+    "model": {
+      "enum": ["naive", "ewma", "holt", null],
+      "description": "Predictor override; default: the config's predictor."
+    },
+    "excluded_criteria": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "uniqueItems": true,
+      "default": [],
+      "description": "Criteria dropped for every CHW; the remaining weights are renormalized."
+    },
+    "chw_ids": {
+      "type": ["array", "null"],
+      "items": {"type": "string", "minLength": 1},
+      "description": "Restricts the output to these CHWs (c40_chw_id); the peer pool stays whole."
+    }
+  }
+}
