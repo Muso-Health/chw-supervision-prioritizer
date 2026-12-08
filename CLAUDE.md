@@ -67,7 +67,7 @@ config.container  ->  everything (the composition root)
 - RULE: excluded criteria are dropped for everyone and reported in `query.excluded_criteria`;
   absent components (no data for that CHW) are dropped for that CHW and reported in its
   `absent_criteria`. Weights are renormalized over the present ones
-  (`tests/prioritizer/domain/test_composite.py`).
+  (`tests/prioritizer/domain/scoring/test_composite.py`).
 - RULE: `sum(contribution) == priority_score`, contributions sorted by contribution desc, each
   `contribution == weight * n` (`test_composite.py`, `test_contract.py`).
 - RULE: a CHW with fewer than 3 months of history is predicted with `naive`, flagged
@@ -75,16 +75,19 @@ config.container  ->  everything (the composition root)
 
 ## HTTP edge
 
-- `POST /v1/prioritize`: JSON (the orchestrator) or multipart/form-data with a `text` part
-  holding the same JSON (the catalog trial). 200 JSON ≤ 1 MiB.
+- `POST /v1/prioritize`: JSON (the orchestrator) or form data with a `text` field holding the
+  same JSON (the catalog trial: multipart/form-data with files, form-urlencoded without).
+  200 JSON ≤ 1 MiB; requests ≤ 256 KiB.
 - RULE: when `PRIORITIZER_TRIAL_CREDENTIAL` is set, every `POST /v1/prioritize` must carry it in
   the configured header (`X-Api-Key`), compared in constant time; unset only in local dev
   (`tests/apps/api/test_prioritize.py`). The platform allows unauthenticated invocation; the
   service checks the header itself. Never redirect. `X-Request-Id` is echoed when present.
 - RULE: every 4xx/5xx carries `{code, message, details?}` (`tests/apps/api/test_errors.py`).
 - `GET /schema` serves the committed JSON Schemas (draft 2020-12) in
-  `src/apps/api/contract/`. RULE: responses and sample requests validate against them
+  `src/apps/api/contract/`. RULE: responses and sample requests validate against them, and the
+  pydantic request model accepts exactly what the schema accepts
   (`tests/apps/api/test_contract.py`). Change the schema files and the pydantic models together.
+- RULE: every OpenAPI `$ref` resolves (`tests/apps/api/test_openapi.py`).
 - `GET /.well-known/ai-system-manifest.json`: public, ≤ 64 KiB (`test_manifest.py`).
 - `GET /health` (version, config and inputs source), `GET /health/ready` (config loads),
   `GET /version`.
@@ -93,10 +96,13 @@ config.container  ->  everything (the composition root)
 
 - `config/settings.py`, pydantic-settings, `env_prefix="PRIORITIZER_"`. Defaults need no
   external service: `config_source=file` (`config.example.json`), `inputs_source=fake`.
-- `PRIORITIZER_CATALOG_BASE_URL`, `_CATALOG_API_KEY`, `_CATALOG_AI_SYSTEM_SLUG`,
-  `_CATALOG_TIMEOUT_SECONDS`; `PRIORITIZER_BIGQUERY_PROJECT`, `_BIGQUERY_DATASET`,
-  `_BIGQUERY_TABLE`; `PRIORITIZER_TRIAL_CREDENTIAL`, `_TRIAL_CREDENTIAL_HEADER`,
-  `_PUBLIC_BASE_URL`; `_HISTORY_MONTHS`, `_FAKE_SEED`, `_FAKE_INPUTS_PATH`.
+- `PRIORITIZER_CONFIG_PATH`; `PRIORITIZER_CATALOG_BASE_URL`, `_CATALOG_API_KEY`,
+  `_CATALOG_AI_SYSTEM_SLUG`, `_CATALOG_TIMEOUT_SECONDS`, `_CATALOG_CACHE_SECONDS`;
+  `PRIORITIZER_BIGQUERY_PROJECT`, `_BIGQUERY_DATASET`, `_BIGQUERY_TABLE` (needs the `bigquery`
+  extra); `PRIORITIZER_TRIAL_CREDENTIAL`, `_TRIAL_CREDENTIAL_HEADER`, `_PUBLIC_BASE_URL`;
+  `_HISTORY_MONTHS`; `_FAKE_SEED`, `_FAKE_END_MONTH`, `_FAKE_INPUTS_PATH`.
+- RULE: a source whose connection settings are missing fails at startup
+  (`tests/config/test_settings.py`, `tests/config/test_container.py`).
 - Secrets are `SecretStr`. FORBIDDEN: logging or returning a secret.
 
 ## Catalog integration
@@ -124,7 +130,8 @@ config.container  ->  everything (the composition root)
 ## Scope discipline
 
 - One bounded context. No persistence until persistent state appears. No feature beyond the
-  task; record unspecified choices in the design doc and the backlog (`docs/backlog.xlsx`).
+  task; record unspecified choices in the design doc (`docs/design/prioritizer-design.md`,
+  section Defaults) and the backlog (`docs/backlog.xlsx`, guarded by `tests/test_docs.py`).
 
 ## Git
 
