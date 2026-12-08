@@ -91,9 +91,9 @@ CLUSTER BY country, c10_site_uuid, c30_supervisor_area_uuid, c40_chw_id;
 Partitioning by `month` keeps a request's history window to a few partitions; clustering
 follows the hierarchy a request filters on, coarsest first.
 
-If a month is recomputed, the row with the latest `computed_at` wins. A row the reader gets
-without a `NOT NULL` column, or without the site, health area or supervision area it is pooled
-or ranked by, fails the read (`INPUTS_UNAVAILABLE`) and names the column.
+If a month is recomputed, the row with the latest `computed_at` wins. The reader returns every
+row in the window of the CHWs that have at least one row in the pool, so a CHW whose month lacks
+the pool key still reaches the ranking, to be reported as skipped (2.3).
 
 `country` is carried through the stack — read, generated, and returned in each ranked CHW's
 `hierarchy` — but it is not yet a `peer_pool_level`; it can become one without a schema change.
@@ -120,6 +120,27 @@ The example config binds:
 | i12 | chw-data-quality-errors | data_quality | identity, higher is need |
 
 `i13..i16` are unbound in the example.
+
+### 2.3 Missing data
+
+What a missing value does depends on what it breaks:
+
+| Missing in a row | Effect | Why |
+| --- | --- | --- |
+| a `NOT NULL` column: `month`, `country`, `c40_chw_id`, `definition_created_at`, `computed_at` | the whole read fails: `INPUTS_UNAVAILABLE` (503), naming the column | data-integrity / pipeline error |
+| the key of the active `peer_pool_level` (`c10_site_uuid`, `c20_health_area_uuid` or `c30_supervisor_area_uuid`), in the row of `month` | the CHW is **skipped**: not ranked, listed in `skipped` as `missing_peer_pool_key` | it cannot be placed in the pool |
+| `c30_supervisor_area_uuid` (the ranking unit), in the row of `month` | the CHW is **skipped** as `missing_ranking_unit` | it has no ranking unit |
+| any other hierarchy field: names, `c40_chw_area_*`, `cscom_area`, `c30_supervisor_uuid`, a non-pool `c10`/`c20` id | the CHW is ranked, flagged `partial_data`; nulls are returned as `null` | the score does not depend on them |
+| an indicator slot `i1..i16` | the component is absent for that CHW (3.3); all active components absent: `no_data` | unchanged |
+
+- A missing pool key is reported before a missing ranking unit.
+- A row of a history month without the pool key is left out of that CHW's history and of the
+  month's normalization. A row with another pool key (a CHW that moved) is ignored.
+- A skipped CHW whose row has the pool key (only its ranking unit is missing) still counts as a
+  peer when the pool is normalized; it is only left out of the ranking.
+- `chw_ids` filters `skipped` like it filters `ranking`. A pool whose CHWs of the month are all
+  skipped answers 200 with an empty `ranking`; a pool with no CHW in the month is
+  `POOL_NOT_FOUND`.
 
 ## 3. Score model
 
@@ -171,6 +192,7 @@ contribution_i = w_i' · n_i          (Σ contribution_i = score)
 - **excluded** criteria (request): dropped for every CHW, echoed in `query.excluded_criteria`.
 - **absent** criteria (no data for that CHW): dropped for that CHW, listed in its
   `absent_criteria`, flag `partial_data`; nothing present: score 0, flag `no_data`.
+- `partial_data` is also set when the CHW's hierarchy has a null name or non-key id (2.3).
 - Contributions are sorted by contribution, descending (ties by criterion).
 
 ### 3.4 Prediction
@@ -306,9 +328,15 @@ Response (`GET /schema`, `output`), `200 application/json`, ≤ 1 MiB:
                   "c30_supervisor_area_uuid": "...", "c30_supervisor_area_name": "...",
                   "c30_supervisor_uuid": "...", "c30_supervisor_name": "...",
                   "cscom_area": "...", "c40_chw_area_uuid": "...", "c40_chw_area_name": "..."}
-  }]
+  }],
+  "skipped": [{"chw_id": "...", "reason": "missing_ranking_unit"}]
 }
 ```
+
+`ranking` holds only placeable CHWs; `skipped` lists the pool's CHWs of the month that could
+not be placed, with `reason` ∈ {`missing_peer_pool_key`, `missing_ranking_unit`} (2.3). In
+`hierarchy`, `c10_site_uuid` and `c20_health_area_uuid` may be `null` when they are not the
+pool level; `country` and `c30_supervisor_area_uuid` never are.
 
 Invariants: `priority_score ∈ [0, 1]`; per CHW `Σ contribution = priority_score`, contributions
 sorted descending, `contribution = weight · n`, weights sum to 1; excluded criteria appear in
@@ -380,7 +408,11 @@ Chosen where unspecified:
 | Records | every column in table order; `month` as `YYYY-MM-01`; timestamps `YYYY-MM-DD HH:MM:SS+00:00` |
 | BigQuery table name | `mali_rci_c40_chw_level_supervision_priority_inputs` (`PRIORITIZER_BIGQUERY_TABLE`) |
 | Partitioning | daily `PARTITION BY month` as specified (one partition per month, since `month` is the 1st) |
-| Rows missing a required column or a pool/ranking level | the read fails with `INPUTS_UNAVAILABLE` |
+| Missing-data reason codes | `missing_peer_pool_key`, `missing_ranking_unit`; pool key checked first |
+| Skipped CHWs as peers | counted in normalization when their row has the pool key |
+| History month without the pool key | left out of the CHW's history and the month's normalization |
+| Pool membership (readers) | CHWs with at least one row in the pool in the window; all their window rows are returned |
+| All CHWs of the month skipped | 200 with an empty `ranking` and the `skipped` list |
 | Output hierarchy | per ranked CHW, `hierarchy` with country and c10..c40 ids and names, top down |
 | Seed export | appends by default (`--replace` overwrites); new dataset in `EU`; 12 months like the fake reader; seed and end month from the settings |
 | Existing table with another schema | the export refuses and loads nothing |
@@ -393,4 +425,3 @@ Chosen where unspecified:
 - Config editing UI in the catalog (structured editor over `own_instructions`).
 - Meaning of `i13..i16`.
 - Whether `country` becomes a peer pool level (cross-site pools within a country).
-- Policy for rows missing a pool or ranking level (fail the read, as now, or skip the row).

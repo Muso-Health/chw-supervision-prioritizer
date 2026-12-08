@@ -79,3 +79,17 @@ def test_the_backlog_records_country_the_table_name_and_the_export() -> None:
     assert "--to-bigquery" in done
     assert "mali_rci_c40_chw_level_supervision_priority_inputs" in pending
     assert "country as a peer_pool level" in pending
+
+
+def test_the_missing_data_policy_is_documented_and_its_decision_closed() -> None:
+    design = (ROOT / "docs/design/prioritizer-design.md").read_text()
+    for term in ("Missing data", "skipped", "missing_peer_pool_key", "missing_ranking_unit"):
+        assert term in design
+    assert "Policy for rows missing a pool or ranking level" not in design
+
+    rows = list(load_workbook(ROOT / "docs/backlog.xlsx").active.iter_rows(values_only=True))
+    [policy] = [r for r in rows if "rows missing a pool or ranking level" in str(r[2]).lower()]
+    assert policy[4] == "done"
+
+    claude = (ROOT / "CLAUDE.md").read_text()
+    assert "tests/apps/api/test_missing_data.py" in claude

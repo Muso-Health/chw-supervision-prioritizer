@@ -71,6 +71,13 @@ config.container  ->  everything (the composition root)
   (`tests/prioritizer/domain/scoring/test_composite.py`).
 - RULE: `sum(contribution) == priority_score`, contributions sorted by contribution desc, each
   `contribution == weight * n` (`test_composite.py`, `test_contract.py`).
+- RULE (missing data): a null NOT NULL column (`month`, `country`, `c40_chw_id`,
+  `definition_created_at`, `computed_at`) fails the read with `INPUTS_UNAVAILABLE` naming it;
+  a CHW whose row of the month lacks the active pool key or `c30_supervisor_area_uuid` is
+  never ranked and is listed in `skipped` (`missing_peer_pool_key`, `missing_ranking_unit`);
+  any other null hierarchy field ranks the CHW with `partial_data` and is returned as `null`,
+  never the text "None" (`tests/apps/api/test_missing_data.py`,
+  `tests/prioritizer/domain/test_ranking.py`).
 - RULE: a CHW with fewer than 3 months of history is predicted with `naive`, flagged
   `short_history_fallback` (`tests/prioritizer/domain/test_predictors.py`).
 
