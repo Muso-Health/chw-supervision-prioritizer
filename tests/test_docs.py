@@ -93,3 +93,16 @@ def test_the_missing_data_policy_is_documented_and_its_decision_closed() -> None
 
     claude = (ROOT / "CLAUDE.md").read_text()
     assert "tests/apps/api/test_missing_data.py" in claude
+
+
+def test_the_smoke_check_of_the_real_reader_is_documented() -> None:
+    design = (ROOT / "docs/design/prioritizer-design.md").read_text()
+    for term in ("scripts/deploy/smoke.sh", "SMOKE_POOL_ID", "SMOKE_MONTH", "real inputs reader"):
+        assert term in design
+    assert "scripts/deploy/smoke.sh" in (ROOT / "CLAUDE.md").read_text()
+
+    rows = list(load_workbook(ROOT / "docs/backlog.xlsx").active.iter_rows(values_only=True))
+    [smoke] = [r for r in rows if "smoke verifies the real reader" in str(r[2]).lower()]
+    assert smoke[4] == "done"
+    [values] = [r for r in rows if "set smoke_pool_id and smoke_month" in str(r[2]).lower()]
+    assert values[4] == "pending"

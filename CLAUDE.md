@@ -170,6 +170,10 @@ config.container  ->  everything (the composition root)
 - `scripts/deploy/promote.sh test|prod`: build -> deploy -> smoke. `DRY_RUN=1` prints only;
   `prod` requires `CONFIRM_PROD=yes`; it never prints a secret
   (`tests/scripts/test_deploy_scripts.py`).
+- RULE: the smoke step is `scripts/deploy/smoke.sh`: after health, readiness and manifest it
+  POSTs `SMOKE_POOL_ID`/`SMOKE_MONTH` to `/v1/prioritize` with the trial credential from Secret
+  Manager and requires 200 and a `ranking` array; it skips with a notice when either is empty
+  and never prints the credential (`tests/scripts/test_deploy_scripts.py`).
 - FORBIDDEN for agents: running `gcloud`, any deploy, or anything touching prod or a cloud
   database. The script is written, never executed by an agent.
 - Image: `python:3.12-slim`, user `app` (uid 10001), `PYTHONPATH=/app/src`, `PORT=8080`,

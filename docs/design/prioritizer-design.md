@@ -360,6 +360,13 @@ Other endpoints: `GET /health` (version, config and inputs source), `GET /health
 - `scripts/deploy/promote.sh test|prod`: build → deploy → smoke; the image tag is the commit,
   so prod at a tested commit reuses its image; prod requires `CONFIRM_PROD=yes`; `DRY_RUN=1`
   prints only.
+- The smoke step, `scripts/deploy/smoke.sh test|prod [URL]` (also runnable on its own), checks
+  `/health`, `/health/ready` and the manifest, then POSTs `{"pool_id": SMOKE_POOL_ID, "month":
+  SMOKE_MONTH}` to `/v1/prioritize` with `X-Api-Key` read from Secret Manager at smoke time. It
+  requires HTTP 200 without redirect and a JSON body with a `ranking` array (possibly empty), so
+  a release proves the real inputs reader and the active config answer, not only that the
+  process is up. With `SMOKE_POOL_ID` or `SMOKE_MONTH` empty it prints a SKIP notice and passes.
+  `DRY_RUN=1` prints every command with the credential masked.
 - Without BigQuery, a deterministic synthetic generator (`scripts/seed_fake_inputs.py`) feeds
   the whole pipeline. The same script loads those rows into BigQuery
   (`--to-bigquery [--project --dataset --table --location --replace]`, defaults from the
@@ -416,6 +423,10 @@ Chosen where unspecified:
 | Output hierarchy | per ranked CHW, `hierarchy` with country and c10..c40 ids and names, top down |
 | Seed export | appends by default (`--replace` overwrites); new dataset in `EU`; 12 months like the fake reader; seed and end month from the settings |
 | Existing table with another schema | the export refuses and loads nothing |
+| Smoke pool and month | `SMOKE_POOL_ID`, `SMOKE_MONTH` empty in the deploy configs (check skipped); a non-empty environment value wins |
+| Smoke request | JSON body with `pool_id` and `month` only; credential sent on curl's stdin, never on the command line |
+| Smoke response check | `python3` parses the body; `ranking` must be a list |
+| `smoke.sh` alone | read-only, so it does not ask for `CONFIRM_PROD`; `promote.sh prod` still does |
 
 ## 9. Open decisions
 

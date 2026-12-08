@@ -4,7 +4,7 @@
 #   CONFIRM_PROD=yes scripts/deploy/promote.sh prod
 # DRY_RUN=1 prints every command and runs none. prod refuses to start without
 # CONFIRM_PROD=yes, even for a dry run. No secret value is ever printed: secrets are mounted
-# by Secret Manager name, and the smoke call's credential is held in a variable.
+# by Secret Manager name; smoke.sh does the smoke step.
 # The image tag is the commit, so prod at the commit test ran reuses test's image.
 set -euo pipefail
 
@@ -27,6 +27,7 @@ fi
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(git -C "${DEPLOY_DIR}" rev-parse --show-toplevel)"
 DRY_RUN="${DRY_RUN:-0}"
+export DRY_RUN
 # shellcheck source=/dev/null
 source "${DEPLOY_DIR}/config/${ENVIRONMENT}.env"
 
@@ -42,15 +43,6 @@ run() {
   if [[ "${DRY_RUN}" != "1" ]]; then
     "$@"
   fi
-}
-
-# Reads a secret into stdout without echoing it; a dry run yields a placeholder.
-run_secret() {
-  if [[ "${DRY_RUN}" == "1" ]]; then
-    printf '<redacted>'
-    return
-  fi
-  gcloud secrets versions access latest --secret="$1" --project="${PROJECT_ID}"
 }
 
 build() {
@@ -84,29 +76,7 @@ deploy() {
 }
 
 smoke() {
-  step "Smoke-check ${SERVICE}"
-  local url
-  if [[ "${DRY_RUN}" == "1" ]]; then
-    url="https://<${SERVICE}-url>"
-  else
-    url="$(gcloud run services describe "${SERVICE}" --region="${REGION}" \
-      --project="${PROJECT_ID}" --format='value(status.url)')"
-  fi
-  run curl --fail --silent --show-error --max-redirs 0 "${url}/health"
-  run curl --fail --silent --show-error --max-redirs 0 "${url}/health/ready"
-  run curl --fail --silent --show-error --max-redirs 0 \
-    "${url}/.well-known/ai-system-manifest.json"
-  if [[ -n "${SMOKE_POOL_ID}" && -n "${SMOKE_MONTH}" ]]; then
-    local credential body
-    credential="$(run_secret "${TRIAL_CREDENTIAL_SECRET}")"
-    body="{\"pool_id\":\"${SMOKE_POOL_ID}\",\"month\":\"${SMOKE_MONTH}\"}"
-    printf '    $ curl -H %s: <redacted> --form-string text=%s %s/v1/prioritize\n' \
-      "X-Api-Key" "${body}" "${url}"
-    if [[ "${DRY_RUN}" != "1" ]]; then
-      curl --fail --silent --show-error --max-redirs 0 --output /dev/null \
-        -H "X-Api-Key: ${credential}" --form-string "text=${body}" "${url}/v1/prioritize"
-    fi
-  fi
+  "${DEPLOY_DIR}/smoke.sh" "${ENVIRONMENT}"
 }
 
 build
