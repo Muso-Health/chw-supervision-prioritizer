@@ -23,7 +23,7 @@ def _values(rng: random.Random, need: float, months_since_exam: int) -> dict[str
         return round(_clip(1 - need + rng.gauss(0, spread) - 0.1), 3)
 
     has_exam = rng.random() > 0.1
-    exam = round(_clip(95 - 60 * need + rng.gauss(0, 10), 0, 100), 1) if has_exam else None
+    exam = round(_clip(19 - 12 * need + rng.gauss(0, 2), 0, 20), 1) if has_exam else None
     objective = round(_clip(18 - 12 * need + rng.gauss(0, 2), 0, 20), 1)
     confidence = 0.0 if rng.random() < 0.15 else round(rng.uniform(1, 8), 2)
     negative = round(confidence * _clip(need + rng.gauss(0, 0.15)), 2)

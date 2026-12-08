@@ -21,10 +21,10 @@ def severity(
     low, high = gap
     score = min(max_score, max(min_score, score))
     if score < pass_threshold:
-        return high + (1.0 - high) * (pass_threshold - score) / (pass_threshold - min_score)
+        return high + (1.0 - high) * ((pass_threshold - score) / (pass_threshold - min_score))
     if max_score == pass_threshold:
         return 0.0
-    return low * (max_score - score) / (max_score - pass_threshold)
+    return low * ((max_score - score) / (max_score - pass_threshold))
 
 
 def decay(months_since_exam: float, half_life_months: float) -> float:

@@ -44,9 +44,9 @@
       "params": {
         "transform": "reaccreditation",
         "months_since_slot": "i6",
-        "pass_threshold": 60,
+        "pass_threshold": 14,
         "min_score": 0,
-        "max_score": 100,
+        "max_score": 20,
         "half_life_months": 3,
         "gap": [0.4, 0.6]
       }

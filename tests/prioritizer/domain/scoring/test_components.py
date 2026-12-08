@@ -56,17 +56,17 @@ def test_reaccreditation_reads_score_and_months_since_exam() -> None:
         params={
             "transform": "reaccreditation",
             "months_since_slot": "i6",
-            "pass_threshold": 60,
+            "pass_threshold": 14,
             "min_score": 0,
-            "max_score": 100,
+            "max_score": 20,
             "half_life_months": 3,
         },
     )
-    ns = component_ns(component, histories(row("a", i5=30.0, i6=3.0)), M)
+    ns = component_ns(component, histories(row("a", i5=7.0, i6=3.0)), M)
 
     assert ns["a"].n == pytest.approx(0.4)
     assert ns["a"].breakdown == pytest.approx(
-        {"severity": 0.8, "decay": 0.5, "score": 30.0, "months_since_exam": 3.0}
+        {"severity": 0.8, "decay": 0.5, "score": 7.0, "months_since_exam": 3.0}
     )
 
 

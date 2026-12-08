@@ -112,9 +112,9 @@ def test_rejects_a_non_mapping() -> None:
 REACCREDITATION = {
     "transform": "reaccreditation",
     "months_since_slot": "i6",
-    "pass_threshold": 60,
+    "pass_threshold": 14,
     "min_score": 0,
-    "max_score": 100,
+    "max_score": 20,
 }
 
 

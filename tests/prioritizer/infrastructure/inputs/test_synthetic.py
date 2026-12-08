@@ -42,7 +42,9 @@ def test_values_are_plausible() -> None:
     rates = [r.value("i1") for r in rows]
     exams = [v for r in rows if (v := r.value("i5")) is not None]
     assert all(v is not None and 0 <= v <= 1 for v in rates)
-    assert all(0 <= v <= 100 for v in exams)
+    assert all(0 <= v <= 20 for v in exams)
+    assert any(v < 14 for v in exams)
+    assert any(v >= 14 for v in exams)
     assert any(r.value("i7") is None for r in rows)
     assert any(r.value("i9") == 0 for r in rows)
     assert all(r.value(f"i{n}") is not None for r in rows for n in (2, 3, 4, 10, 11, 12))

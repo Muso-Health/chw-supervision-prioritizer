@@ -154,7 +154,7 @@ filters the output only: normalization always uses the whole pool.
       "params": {
         "transform": "reaccreditation",
         "months_since_slot": "i6",
-        "pass_threshold": 60, "min_score": 0, "max_score": 100,
+        "pass_threshold": 14, "min_score": 0, "max_score": 20,
         "half_life_months": 3, "gap": [0.4, 0.6]
       }
     }
@@ -291,7 +291,7 @@ Chosen where unspecified:
 | --- | --- |
 | Percentile | mid-rank; single CHW or no spread → 0.5 |
 | Transforms | declared in `params.transform`; identity when omitted |
-| Reaccreditation scale (example) | 0–100, pass at 60 |
+| Reaccreditation scale (example) | 0–20, pass at 14 |
 | Missing reaccreditation score or exam date | component absent |
 | Objective scale (example) | out of 20; no data in 3 months → n = 1 |
 | Feedback prior | the pool's pooled rate of the month; 0.5 without comments |
