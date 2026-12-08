@@ -170,6 +170,9 @@ config.container  ->  everything (the composition root)
 - `scripts/deploy/promote.sh test|prod`: build -> deploy -> smoke. `DRY_RUN=1` prints only;
   `prod` requires `CONFIRM_PROD=yes`; it never prints a secret
   (`tests/scripts/test_deploy_scripts.py`).
+- RULE: secrets are mounted at the versions pinned by `TRIAL_CREDENTIAL_SECRET_VERSION` and
+  `CATALOG_API_KEY_SECRET_VERSION` in the deploy configs; never a moving alias
+  (`test_no_secret_is_ever_read_or_mounted_at_latest`).
 - RULE: the smoke step is `scripts/deploy/smoke.sh`: after health, readiness and manifest it
   POSTs `SMOKE_POOL_ID`/`SMOKE_MONTH` to `/v1/prioritize` with the trial credential from Secret
   Manager and requires 200 and a `ranking` array; it skips with a notice when either is empty

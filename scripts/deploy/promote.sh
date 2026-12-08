@@ -4,7 +4,7 @@
 #   CONFIRM_PROD=yes scripts/deploy/promote.sh prod
 # DRY_RUN=1 prints every command and runs none. prod refuses to start without
 # CONFIRM_PROD=yes, even for a dry run. No secret value is ever printed: secrets are mounted
-# by Secret Manager name; smoke.sh does the smoke step.
+# by Secret Manager name at the versions pinned in the config; smoke.sh does the smoke step.
 # The image tag is the commit, so prod at the commit test ran reuses test's image.
 set -euo pipefail
 
@@ -72,7 +72,7 @@ deploy() {
     --service-account="${SERVICE_ACCOUNT}" \
     --allow-unauthenticated \
     --set-env-vars="${env_vars}" \
-    --set-secrets="PRIORITIZER_TRIAL_CREDENTIAL=${TRIAL_CREDENTIAL_SECRET}:latest,PRIORITIZER_CATALOG_API_KEY=${CATALOG_API_KEY_SECRET}:latest"
+    --set-secrets="PRIORITIZER_TRIAL_CREDENTIAL=${TRIAL_CREDENTIAL_SECRET}:${TRIAL_CREDENTIAL_SECRET_VERSION},PRIORITIZER_CATALOG_API_KEY=${CATALOG_API_KEY_SECRET}:${CATALOG_API_KEY_SECRET_VERSION}"
 }
 
 smoke() {

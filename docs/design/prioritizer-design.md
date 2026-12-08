@@ -356,7 +356,11 @@ Other endpoints: `GET /health` (version, config and inputs source), `GET /health
 - Settings (`PRIORITIZER_*`): config source (`file` | `catalog`), inputs source (`fake` |
   `bigquery`), catalog URL / API key / slug, BigQuery project / dataset / table, trial
   credential and header, public base URL, history window.
-- Secrets from Secret Manager (trial credential, catalog API key), mounted by name.
+- Secrets from Secret Manager (trial credential, catalog API key), mounted by name at a pinned
+  version: `TRIAL_CREDENTIAL_SECRET_VERSION` and `CATALOG_API_KEY_SECRET_VERSION` in
+  `scripts/deploy/config/{test,prod}.env` feed `--set-secrets=<VAR>=<name>:<version>`, and the
+  smoke check reads the trial credential at the same version. A rotation adds a secret version,
+  bumps the key and redeploys; nothing follows a moving alias.
 - `scripts/deploy/promote.sh test|prod`: build → deploy → smoke; the image tag is the commit,
   so prod at a tested commit reuses its image; prod requires `CONFIRM_PROD=yes`; `DRY_RUN=1`
   prints only.
@@ -426,6 +430,7 @@ Chosen where unspecified:
 | Smoke pool and month | `SMOKE_POOL_ID`, `SMOKE_MONTH` empty in the deploy configs (check skipped); a non-empty environment value wins |
 | Smoke request | JSON body with `pool_id` and `month` only; credential sent on curl's stdin, never on the command line |
 | Smoke response check | `python3` parses the body; `ranking` must be a list |
+| Secret versions | `1` for both secrets in test and prod until a rotation |
 | `smoke.sh` alone | read-only, so it does not ask for `CONFIRM_PROD`; `promote.sh prod` still does |
 
 ## 9. Open decisions

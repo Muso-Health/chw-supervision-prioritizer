@@ -67,6 +67,29 @@ def test_secrets_are_never_printed(script: Path) -> None:
     assert not re.search(r"(echo|printf)[^\n]*\$\{?(credential|CREDENTIAL|API_KEY)", body)
 
 
+def test_secrets_are_mounted_at_pinned_versions_from_the_env() -> None:
+    body = text()
+    assert "--allow-unauthenticated" in body
+    assert (
+        '--set-secrets="PRIORITIZER_TRIAL_CREDENTIAL='
+        "${TRIAL_CREDENTIAL_SECRET}:${TRIAL_CREDENTIAL_SECRET_VERSION},"
+        "PRIORITIZER_CATALOG_API_KEY="
+        '${CATALOG_API_KEY_SECRET}:${CATALOG_API_KEY_SECRET_VERSION}"'
+    ) in body
+
+
+@pytest.mark.parametrize("path", [*SCRIPTS, *CONFIG.glob("*.env")], ids=lambda p: p.name)
+def test_no_secret_is_ever_read_or_mounted_at_latest(path: Path) -> None:
+    assert "latest" not in path.read_text().replace("latest `computed_at`", "")
+
+
+@pytest.mark.parametrize("environment", ["test", "prod"])
+def test_each_environment_pins_its_secret_versions(environment: str) -> None:
+    config = (CONFIG / f"{environment}.env").read_text()
+    assert "\nTRIAL_CREDENTIAL_SECRET_VERSION=1\n" in config
+    assert "\nCATALOG_API_KEY_SECRET_VERSION=1\n" in config
+
+
 def test_smoke_checks_health_readiness_and_the_manifest_first() -> None:
     body = smoke_text()
     checks = [body.index(p) for p in ('/health"', "/health/ready", "ai-system-manifest.json")]

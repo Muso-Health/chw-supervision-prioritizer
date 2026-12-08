@@ -106,3 +106,15 @@ def test_the_smoke_check_of_the_real_reader_is_documented() -> None:
     assert smoke[4] == "done"
     [values] = [r for r in rows if "set smoke_pool_id and smoke_month" in str(r[2]).lower()]
     assert values[4] == "pending"
+
+
+def test_pinned_secret_versions_are_documented() -> None:
+    design = (ROOT / "docs/design/prioritizer-design.md").read_text()
+    for term in ("TRIAL_CREDENTIAL_SECRET_VERSION", "CATALOG_API_KEY_SECRET_VERSION"):
+        assert term in design
+    assert ":latest" not in design
+    assert "CATALOG_API_KEY_SECRET_VERSION" in (ROOT / "CLAUDE.md").read_text()
+
+    rows = list(load_workbook(ROOT / "docs/backlog.xlsx").active.iter_rows(values_only=True))
+    [pinned] = [r for r in rows if "pin deploy secret versions" in str(r[2]).lower()]
+    assert pinned[4] == "done"
