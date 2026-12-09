@@ -2,7 +2,7 @@
 
 Stateless service that ranks community health workers (CHWs) by predicted supervision
 priority. It reads monthly inputs (a BigQuery fact table, or a synthetic fake),
-loads its scoring config (the catalog AI system's signed `own_instructions`, or
+loads its scoring config (the catalog AI system's signed `configuration` field, or
 `config.example.json`), and returns an explainable JSON ranking.
 
 ## Local setup

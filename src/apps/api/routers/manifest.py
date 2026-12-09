@@ -7,7 +7,9 @@ from apps.api.version import API_VERSION
 
 router = APIRouter(tags=["catalog"])
 
-PROMPT_REASON = "deterministic tool, config governed via own_instructions"
+PROMPT_REASON = (
+    "deterministic tool; configuration governed via the catalog's signed configuration field"
+)
 
 
 def _base_url(container: ContainerDep, request: Request) -> str:

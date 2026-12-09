@@ -252,8 +252,8 @@ parameters validated. An invalid config is never used: readiness reports `CONFIG
 
 ### 4.2 Source of truth
 
-The active config is the configuration of the catalog AI system's **last confirmed
-version**:
+The active config is the AI system definition's signed `configuration` field, as of the
+catalog AI system's **last confirmed version**:
 
 - editing the scoring model = publishing a new AI-system version carrying the new
   configuration; signing both stages confirms it; pending versions are ignored;
@@ -286,7 +286,7 @@ The service registers as an **external AI system**:
       "trial": {"endpoint": "https://<host>/v1/prioritize", "input": "free_text",
                 "output": "json", "credential_header": "X-Api-Key"},
       "prompt": {"mode": "none",
-                 "reason": "deterministic tool, config governed via own_instructions"}
+                 "reason": "deterministic tool; configuration governed via the catalog's signed configuration field"}
     }
   }
   ```
@@ -456,6 +456,6 @@ Chosen where unspecified:
 - Weights per criterion, with clinical and MEAL teams.
 - Predictor choice by backtest against observed supervision findings.
 - Peer pool level (site, health area or supervision area).
-- Config editing UI in the catalog (structured editor over `own_instructions`).
+- Config editing UI in the catalog (structured editor over the signed `configuration` field).
 - Meaning of `i13..i16`.
 - Whether `country` becomes a peer pool level (cross-site pools within a country).

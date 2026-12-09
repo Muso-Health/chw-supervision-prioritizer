@@ -27,7 +27,10 @@ async def test_the_manifest_is_public_and_declares_the_trial() -> None:
     }
     assert manifest["capabilities"]["prompt"] == {
         "mode": "none",
-        "reason": "deterministic tool, config governed via own_instructions",
+        "reason": (
+            "deterministic tool; configuration governed via the catalog's"
+            " signed configuration field"
+        ),
     }
     assert "super-secret-value" not in response.text
 

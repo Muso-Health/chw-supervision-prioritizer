@@ -82,13 +82,14 @@ def test_the_design_doc_covers_its_sections() -> None:
         "PRIORITIZER_BIGQUERY_TABLE",
         "country",
         "Config governance",
-        "own_instructions",
+        "signed `configuration` field",
         "indicator_id",
         "Catalog integration",
         "Output contract",
         "Defaults",
     ):
         assert heading in text
+    assert "own_instructions" not in text
 
 
 def test_the_readme_documents_a_standard_local_setup() -> None:
