@@ -183,10 +183,22 @@ def test_every_project_reference_is_musohealth(environment: str) -> None:
     assert "chw-prioritizer-prod" not in str(values)
 
 
-@pytest.mark.parametrize("environment", ["test", "prod"])
-def test_each_environment_loads_the_config_file_baked_into_the_image(environment: str) -> None:
-    assert config_values(environment)["CONFIG_SOURCE"] == "file"
+@pytest.mark.parametrize(("environment", "source"), [("test", "catalog"), ("prod", "file")])
+def test_each_environment_loads_the_config_file_baked_into_the_image(
+    environment: str, source: str
+) -> None:
+    assert config_values(environment)["CONFIG_SOURCE"] == source
     assert "COPY config.example.json ./" in (ROOT / "Dockerfile").read_text()
+
+
+def test_test_reads_its_config_from_the_test_catalog() -> None:
+    values = config_values("test")
+    assert values["CONFIG_SOURCE"] == "catalog"
+    assert values["CATALOG_AI_SYSTEM_SLUG"] == "chw-supervision-prioritizer"
+    assert values["CATALOG_BASE_URL"] == "https://data-catalog-engine-test-uh7dztocmq-uc.a.run.app"
+    assert values["CATALOG_API_KEY_SECRET"] == "prioritizer-catalog-service-key"
+    assert values["CATALOG_API_KEY_SECRET_VERSION"] == "1"
+    assert not values["CATALOG_BASE_URL"].rstrip("/").endswith("/service")
 
 
 @pytest.mark.parametrize("environment", ["test", "prod"])
@@ -197,7 +209,6 @@ def test_each_environment_keeps_its_service_region_and_data_location(environment
     assert values["IMAGE_NAME"] == "chw-supervision-prioritizer"
     assert values["BIGQUERY_DATASET"] == "chw_priority"
     assert values["TRIAL_CREDENTIAL_SECRET"] == "prioritizer-trial-credential"
-    assert values["CATALOG_API_KEY_SECRET"] == "prioritizer-catalog-api-key"
 
 
 @pytest.mark.parametrize("environment", ["test", "prod"])
@@ -220,11 +231,13 @@ def test_the_bigquery_table_is_mapped_like_the_dataset() -> None:
     assert 'env_vars+=",PRIORITIZER_BIGQUERY_TABLE=${BIGQUERY_TABLE}"' in body
 
 
-@pytest.mark.parametrize("environment", ["test", "prod"])
-def test_the_ai_system_slug_is_a_placeholder_until_registration(environment: str) -> None:
-    assert config_values(environment)["CATALOG_AI_SYSTEM_SLUG"] == (
-        "REPLACE_WITH_CATALOG_AI_SYSTEM_SLUG"
-    )
+def test_prod_keeps_the_file_source_and_the_catalog_placeholders() -> None:
+    values = config_values("prod")
+    assert values["CONFIG_SOURCE"] == "file"
+    assert values["CATALOG_AI_SYSTEM_SLUG"] == "REPLACE_WITH_CATALOG_AI_SYSTEM_SLUG"
+    assert values["CATALOG_BASE_URL"] == "https://catalog.example.org"
+    assert values["CATALOG_API_KEY_SECRET"] == "prioritizer-catalog-api-key"
+    assert values["CATALOG_API_KEY_SECRET_VERSION"] == "1"
 
 
 def test_promote_refuses_the_catalog_source_with_the_placeholder_slug() -> None:

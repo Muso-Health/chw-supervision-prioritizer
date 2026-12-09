@@ -184,9 +184,15 @@ def test_the_catalog_configuration_read_is_documented_and_tracked() -> None:
     rows = {r[0]: r for r in items(SERVICE_BACKLOG)}
     assert "/configuration" in str(rows["P9-07"][2])
     assert rows["P9-07"][4] == "done"
-    switch_task = "switch the deployed config_source"
+    assert "test" in str(rows["P9-10"][2]).lower()
+    assert rows["P9-10"][4] == "done"
+    switch_task = "switch prod config_source to catalog"
     [switch] = [r for r in rows.values() if switch_task in str(r[2]).lower()]
     assert switch[4] == "pending"
+    design = (ROOT / "docs/design/prioritizer-design.md").read_text()
+    [row] = [line for line in design.splitlines() if line.startswith("| Deployed config source")]
+    assert "test: `catalog`" in row
+    assert "prod: `file`" in row
 
 
 def test_the_example_config_uses_indicator_slugs() -> None:

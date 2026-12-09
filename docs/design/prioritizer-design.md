@@ -444,7 +444,7 @@ Chosen where unspecified:
 | Existing table with another schema | the export refuses and loads nothing |
 | Smoke pool and month | test: pool `08466f80-61e9-564b-85d1-576eca0531d8` (synthetic site 1), month `2026-11` (`YYYY-MM`, as the request schema requires); prod: empty (check skipped); a non-empty environment value wins |
 | Deploy project | `musohealth` for test and prod (registry `europe-west1-docker.pkg.dev/musohealth/services`, service account `chw-prioritizer-run@musohealth.iam.gserviceaccount.com`, BigQuery project); environments differ by service name |
-| Deployed config source | `file`: the `config.example.json` baked into the image, until the catalog AI system is registered; the catalog settings and API key secret stay in place for the switch |
+| Deployed config source | test: `catalog` (AI system `chw-supervision-prioritizer` on the test catalog, `/service` key in secret `prioritizer-catalog-service-key`); prod: `file`, the `config.example.json` baked into the image, with placeholder slug and URL until its switch |
 | Smoke request | JSON body with `pool_id` and `month` only; credential sent on curl's stdin, never on the command line |
 | Smoke response check | `python3` parses the body; `ranking` must be a list |
 | Secret versions | `1` for both secrets in test and prod until a rotation |
