@@ -72,7 +72,8 @@ config.container  ->  everything (the composition root)
   component with the selected model, compose, rank within `c30_supervisor_area_uuid`.
 - RULE: excluded criteria are dropped for everyone and reported in `query.excluded_criteria`;
   absent components (no data for that CHW) are dropped for that CHW and reported in its
-  `absent_criteria`. Weights are renormalized over the present ones
+  `absent_criteria`. Weights (each in [0, 1]) are renormalized over the present ones; a 0-weight component is
+  listed with contribution 0, and the score is 0 when every present weight is 0
   (`tests/prioritizer/domain/scoring/test_composite.py`).
 - RULE: `sum(contribution) == priority_score`, contributions sorted by contribution desc, each
   `contribution == weight * n` (`test_composite.py`, `test_contract.py`).

@@ -328,3 +328,26 @@ def test_the_chw_filter_also_limits_the_skipped() -> None:
     result = rank_pool(config(), rows, M, NAIVE, chw_ids=frozenset({"a", "b"}))
 
     assert [s.chw_id for s in result.skipped] == ["b"]
+
+
+def test_a_zero_weight_component_leaves_the_ranking_unchanged() -> None:
+    rows = [row("x", i1=0.9, i2=0.1), row("y", i1=0.2, i2=0.8)]
+    with_zero = config(
+        components=[
+            {"slot": "i1", "indicator_id": "ind-1", "criterion": "coverage", "weight": 1,
+             "normalization": "direct"},
+            {"slot": "i2", "indicator_id": "ind-2", "criterion": "stock", "weight": 0,
+             "normalization": "direct"},
+        ]
+    )  # fmt: skip
+
+    zero = ranked(with_zero, rows, M, NAIVE)
+    reference = ranked(with_zero, rows, M, NAIVE, excluded=frozenset({"stock"}))
+
+    assert [(r.chw_id, r.rank, r.priority_score) for r in zero] == [
+        (r.chw_id, r.rank, r.priority_score) for r in reference
+    ]
+    assert [c.contribution for r in zero for c in r.contributions if c.criterion == "stock"] == [
+        0,
+        0,
+    ]

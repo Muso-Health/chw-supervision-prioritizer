@@ -89,7 +89,8 @@ def test_criteria_in_config_order() -> None:
         (config(predictor={"model": "ewma", "params": {"lambda": 1.5}}), "lambda"),
         (config(predictor={"model": "holt", "params": {"alpha": 0}}), "alpha"),
         (config(components=[component(slot="i17")]), "slot"),
-        (config(components=[component(weight=0)]), "weight"),
+        (config(components=[component(weight=-0.1)]), "weight"),
+        (config(components=[component(weight=1.5)]), "weight"),
         (config(components=[component(weight="x")]), "weight"),
         (config(components=[component(normalization="zscore")]), "normalization"),
         (config(components=[component(indicator_id="")]), "indicator_id"),
@@ -178,3 +179,21 @@ def test_accepts_components_that_each_use_their_own_slot() -> None:
     )
 
     assert [c.slot for c in parsed.components] == ["i1", "i2"]
+
+
+@pytest.mark.parametrize("weight", [0, 0.25, 1])
+def test_accepts_a_weight_from_zero_to_one_inclusive(weight: float) -> None:
+    parsed = PrioritizerConfig.from_mapping(config(components=[component(weight=weight)]))
+
+    assert parsed.components[0].weight == weight
+
+
+@pytest.mark.parametrize(
+    "level", ["c10_site_uuid", "c20_health_area_uuid", "c30_supervisor_area_uuid"]
+)
+def test_accepts_each_pool_level_the_schema_declares(level: str) -> None:
+    assert PrioritizerConfig.from_mapping(config(peer_pool_level=level)).peer_pool_level == level
+
+
+def test_rejects_country_as_a_pool_level() -> None:
+    assert any("peer_pool_level" in e for e in errors_of(config(peer_pool_level="country")))

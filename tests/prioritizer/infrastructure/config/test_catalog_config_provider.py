@@ -18,7 +18,7 @@ CONFIGURATION: dict[str, Any] = {
             "slot": "i1",
             "indicator_id": "chw-household-coverage",
             "criterion": "coverage",
-            "weight": 2,
+            "weight": 0.5,
             "normalization": "percentile",
             "params": {"direction": "lower_is_need"},
         },
@@ -89,7 +89,7 @@ async def test_the_configuration_maps_onto_the_internal_config() -> None:
     assert first.normalization is Normalization.PERCENTILE
     assert first.direction == "lower_is_need"
     assert second.normalization is Normalization.DIRECT
-    assert (first.weight, second.weight) == (2, 1)
+    assert (first.weight, second.weight) == (0.5, 1)
 
 
 async def test_the_optional_fields_take_the_internal_defaults() -> None:

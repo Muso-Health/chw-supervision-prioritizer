@@ -30,7 +30,6 @@ CONFIGURATION_SCHEMA: dict[str, Any] = {
                 "c10_site_uuid",
                 "c20_health_area_uuid",
                 "c30_supervisor_area_uuid",
-                "country",
             ]
         },
         "predictor": {
@@ -132,3 +131,14 @@ async def test_the_example_config_is_a_valid_catalog_configuration() -> None:
         schema = (await http.get(PATH)).json()["capabilities"]["configuration"]
 
     Draft202012Validator(schema).validate(json.loads(EXAMPLE_CONFIG.read_text()))
+
+
+async def test_the_schema_offers_only_the_pool_levels_the_service_accepts() -> None:
+    async with client() as http:
+        schema = (await http.get(PATH)).json()["capabilities"]["configuration"]
+
+    assert schema["properties"]["peer_pool_level"]["enum"] == [
+        "c10_site_uuid",
+        "c20_health_area_uuid",
+        "c30_supervisor_area_uuid",
+    ]

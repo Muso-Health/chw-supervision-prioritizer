@@ -103,3 +103,22 @@ def test_all_ones_never_exceed_one() -> None:
 
     assert result.score <= 1.0
     assert sum(c.contribution for c in result.contributions) == result.score
+
+
+def test_a_zero_weight_component_is_listed_but_contributes_nothing() -> None:
+    with_zero = compose([score("a", 0.2), score("b", 0.6), score("z", 1.0, weight=0)])
+    without = compose([score("a", 0.2), score("b", 0.6)])
+
+    assert with_zero.score == pytest.approx(without.score)
+    zero = next(c for c in with_zero.contributions if c.criterion == "z")
+    assert (zero.weight, zero.contribution, zero.n) == (0, 0, 1.0)
+    assert sum(c.weight for c in with_zero.contributions) == pytest.approx(1.0)
+    assert with_zero.absent_criteria == ()
+
+
+def test_only_zero_weight_components_present_score_zero() -> None:
+    result = compose([score("a", 0.7, weight=0), score("b", None)])
+
+    assert result.score == 0
+    assert [(c.criterion, c.weight, c.contribution) for c in result.contributions] == [("a", 0, 0)]
+    assert result.absent_criteria == ("b",)

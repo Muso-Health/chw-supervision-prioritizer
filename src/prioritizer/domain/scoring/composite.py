@@ -33,11 +33,12 @@ class CompositeScore:
 def compose(scores: Sequence[ComponentScore], excluded: Collection[str] = ()) -> CompositeScore:
     """score = sum(weight_i * n_i) over the active components, the weights renormalized over the
     present ones. Excluded components are dropped for everyone; absent ones (n is None) are
-    dropped and reported."""
+    dropped and reported. A zero-weight component is listed with weight and contribution 0;
+    when every present weight is 0 the score is 0."""
     active = [s for s in scores if s.criterion not in excluded]
     present = [s for s in active if s.n is not None]
     absent = tuple(s.criterion for s in active if s.n is None)
-    total = sum(s.weight for s in present)
+    total = sum(s.weight for s in present) or 1.0
     contributions = sorted(
         (
             Contribution(

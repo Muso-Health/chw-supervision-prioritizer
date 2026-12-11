@@ -246,7 +246,8 @@ filters the output only: normalization always uses the whole pool.
 Rules: `peer_pool_level` ∈ {`c10_site_uuid`, `c20_health_area_uuid`,
 `c30_supervisor_area_uuid`}; `predictor.model` ∈ {naive, ewma, holt} with parameters in
 `(0, 1]`; components non-empty, `slot` ∈ i1..i16, `indicator_id` and `criterion` non-empty,
-criteria unique, each `slot` used by at most one component, `weight > 0` (renormalized at scoring time), `normalization` ∈ {percentile,
+criteria unique, each `slot` used by at most one component, `weight` ∈ [0, 1] (renormalized at
+scoring time; a 0 weight keeps the component listed with contribution 0), `normalization` ∈ {percentile,
 direct}; `params.transform` ∈ {identity, reaccreditation, objective, feedback} with its own
 parameters validated. An invalid config is never used: readiness reports `CONFIG_INVALID`.
 The catalog checks a published configuration only against the schema the manifest declares
@@ -366,7 +367,8 @@ not be placed, with `reason` ∈ {`missing_peer_pool_key`, `missing_ranking_unit
 pool level; `country` and `c30_supervisor_area_uuid` never are.
 
 Invariants: `priority_score ∈ [0, 1]`; per CHW `Σ contribution = priority_score`, contributions
-sorted descending, `contribution = weight · n`, weights sum to 1; excluded criteria appear in
+sorted descending, `contribution = weight · n`, weights sum to 1 (0 when every present component weighs 0, and
+then the score is 0); excluded criteria appear in
 neither `contributions` nor `absent_criteria`.
 
 Errors carry `{code, message, details?}`: `VALIDATION_FAILED` 422, `NOT_AUTHENTICATED` 401,
@@ -463,7 +465,8 @@ Chosen where unspecified:
 | Smoke response check | `python3` parses the body; `ranking` must be a list |
 | Secret versions | `1` for both secrets in test and prod until a rotation |
 | Gate exit codes | every step's non-zero code fails the gate; exit 5 only tolerated for the touched-files integration step; CI shell `bash -eo pipefail` |
-| Declared configuration schema | stricter rules stay in the service: the schema admits `peer_pool_level` `country` and `weight` 0, which the service rejects as `CONFIG_INVALID` (country is not a pool level, backlog P6-06; weights must be positive); slot uniqueness is checked by the service only; `config_version` is an integer ≥ 1 (the example config uses `1`) |
+| Declared configuration schema | the schema accepts exactly what the service accepts: `peer_pool_level` ∈ {c10, c20, c30} (country is not a pool level, backlog P6-06) and `weight` ∈ [0, 1]; slot uniqueness is the one rule checked by the service only; `config_version` is an integer ≥ 1 (the example config uses `1`) |
+| Zero weight | a component with `weight` 0 is computed and listed in `contributions` with weight and contribution 0, never in `absent_criteria`; the others are renormalized among themselves; when every present component weighs 0 the score is 0 (ties are ordered by `chw_id`, as everywhere) |
 | `smoke.sh` alone | read-only, so it does not ask for `CONFIRM_PROD`; `promote.sh prod` still does |
 
 ## 9. Open decisions

@@ -7,7 +7,7 @@
   "properties": {
     "config_version": {"type": "integer", "minimum": 1},
     "peer_pool_level": {
-      "enum": ["c10_site_uuid", "c20_health_area_uuid", "c30_supervisor_area_uuid", "country"]
+      "enum": ["c10_site_uuid", "c20_health_area_uuid", "c30_supervisor_area_uuid"]
     },
     "predictor": {
       "type": "object",

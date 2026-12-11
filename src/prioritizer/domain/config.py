@@ -192,8 +192,8 @@ def _component(where: str, item: Mapping[str, Any], errors: list[str]) -> Compon
     indicator_id = _text(where, item, "indicator_id", errors)
     criterion = _text(where, item, "criterion", errors)
     weight = _number(item.get("weight"))
-    if weight is None or weight <= 0:
-        errors.append(f"{where}.weight: a positive number")
+    if weight is None or not 0 <= weight <= 1:
+        errors.append(f"{where}.weight: a number from 0 to 1")
     try:
         normalization = Normalization(str(item.get("normalization")))
     except ValueError:
