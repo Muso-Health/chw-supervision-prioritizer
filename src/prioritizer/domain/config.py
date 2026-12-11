@@ -157,6 +157,7 @@ def _components(raw: Any, errors: list[str]) -> tuple[ComponentSpec, ...]:
         return ()
     parsed: list[ComponentSpec] = []
     seen: set[str] = set()
+    slots: set[str] = set()
     for index, item in enumerate(raw):
         where = f"components[{index}]"
         if not isinstance(item, Mapping):
@@ -168,6 +169,9 @@ def _components(raw: Any, errors: list[str]) -> tuple[ComponentSpec, ...]:
         if spec.criterion in seen:
             errors.append(f"{where}: duplicate criterion {spec.criterion!r}")
         seen.add(spec.criterion)
+        if spec.slot in slots:
+            errors.append(f"{where}: duplicate slot {spec.slot!r}")
+        slots.add(spec.slot)
         parsed.append(spec)
     return tuple(parsed)
 

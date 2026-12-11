@@ -222,7 +222,7 @@ filters the output only: normalization always uses the whole pool.
 
 ```json
 {
-  "config_version": "1",
+  "config_version": 1,
   "peer_pool_level": "c10_site_uuid",
   "predictor": {"model": "naive", "params": {}},
   "components": [
@@ -246,9 +246,12 @@ filters the output only: normalization always uses the whole pool.
 Rules: `peer_pool_level` ∈ {`c10_site_uuid`, `c20_health_area_uuid`,
 `c30_supervisor_area_uuid`}; `predictor.model` ∈ {naive, ewma, holt} with parameters in
 `(0, 1]`; components non-empty, `slot` ∈ i1..i16, `indicator_id` and `criterion` non-empty,
-criteria unique, `weight > 0` (renormalized at scoring time), `normalization` ∈ {percentile,
+criteria unique, each `slot` used by at most one component, `weight > 0` (renormalized at scoring time), `normalization` ∈ {percentile,
 direct}; `params.transform` ∈ {identity, reaccreditation, objective, feedback} with its own
 parameters validated. An invalid config is never used: readiness reports `CONFIG_INVALID`.
+The catalog checks a published configuration only against the schema the manifest declares
+(section 5); the slot-uniqueness rule is not in it, so the service enforces it itself on every
+read.
 
 ### 4.2 Source of truth
 
@@ -285,10 +288,17 @@ The service registers as an **external AI system**:
     "capabilities": {
       "trial": {"endpoint": "https://<host>/v1/prioritize", "input": "free_text",
                 "output": "json", "credential_header": "X-Api-Key"},
-      "configuration": {"schema": "urn:data-catalog:ai-system-configuration:1"}
+      "configuration": { …the configuration's JSON Schema, inline… }
     }
   }
   ```
+
+  `capabilities.configuration` is the JSON Schema of the configuration itself
+  (`$id` `urn:data-catalog:ai-system-configuration:chw-supervision-prioritizer:1`), committed in
+  `src/apps/api/contract/ai_system_configuration.schema.json` and written only with the
+  catalog's keyword subset; `indicator_id` carries `"x-catalog-reference": "indicator"`, so the
+  catalog checks it against its indicator slugs. The catalog validates a configuration against
+  it at publication.
 
   The catalog treats the manifest as authoritative on each pull and drops any capability it
   stops naming, so it declares the full set: `trial` and `configuration` (the signed
@@ -453,6 +463,7 @@ Chosen where unspecified:
 | Smoke response check | `python3` parses the body; `ranking` must be a list |
 | Secret versions | `1` for both secrets in test and prod until a rotation |
 | Gate exit codes | every step's non-zero code fails the gate; exit 5 only tolerated for the touched-files integration step; CI shell `bash -eo pipefail` |
+| Declared configuration schema | stricter rules stay in the service: the schema admits `peer_pool_level` `country` and `weight` 0, which the service rejects as `CONFIG_INVALID` (country is not a pool level, backlog P6-06; weights must be positive); slot uniqueness is checked by the service only; `config_version` is an integer ≥ 1 (the example config uses `1`) |
 | `smoke.sh` alone | read-only, so it does not ask for `CONFIRM_PROD`; `promote.sh prod` still does |
 
 ## 9. Open decisions

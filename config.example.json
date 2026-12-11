@@ -1,5 +1,5 @@
 {
-  "config_version": "1",
+  "config_version": 1,
   "peer_pool_level": "c10_site_uuid",
   "predictor": {"model": "naive", "params": {}},
   "components": [

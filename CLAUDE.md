@@ -103,9 +103,14 @@ config.container  ->  everything (the composition root)
 - RULE: every OpenAPI `$ref` resolves (`tests/apps/api/test_openapi.py`).
 - `GET /.well-known/ai-system-manifest.json`: public, ≤ 64 KiB. RULE: it declares exactly
   `trial` (endpoint `<base>/v1/prioritize`, `free_text`, `json`, `X-Api-Key`) and
-  `configuration` (`urn:data-catalog:ai-system-configuration:1`), never `prompt` or
-  `own_instructions`; the catalog drops any capability the manifest stops naming
+  `configuration` (the inline JSON Schema in
+  `src/apps/api/contract/ai_system_configuration.schema.json`, catalog keyword subset only,
+  `x-catalog-reference` on `indicator_id`; `config.example.json` validates against it), never
+  `prompt` or `own_instructions`; the catalog drops any capability the manifest stops naming
   (`test_manifest.py`).
+- RULE: each component slot is used at most once; a config that reuses one is `InvalidConfig`
+  and never served, since the catalog no longer checks it (`test_config.py`,
+  `test_catalog_config_provider.py`).
 - `GET /health` (version, config and inputs source), `GET /health/ready` (config loads),
   `GET /version`.
 

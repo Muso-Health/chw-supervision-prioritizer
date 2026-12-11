@@ -95,6 +95,10 @@ def test_criteria_in_config_order() -> None:
         (config(components=[component(indicator_id="")]), "indicator_id"),
         (config(components=[component(), component(slot="i2")]), "duplicate criterion"),
         (config(components=[component(params={"direction": "up"})]), "direction"),
+        (
+            config(components=[component(), component(criterion="timeliness")]),
+            "duplicate slot 'i1'",
+        ),
         (config(components=["nope"]), "components[0]"),
     ],
 )
@@ -166,3 +170,11 @@ def test_rejects_invalid_transform_params(params: dict[str, Any], fragment: str)
     errors = errors_of(config(components=[component(params=params)]))
 
     assert any(fragment in e for e in errors), errors
+
+
+def test_accepts_components_that_each_use_their_own_slot() -> None:
+    parsed = PrioritizerConfig.from_mapping(
+        config(components=[component(), component(slot="i2", criterion="timeliness")])
+    )
+
+    assert [c.slot for c in parsed.components] == ["i1", "i2"]

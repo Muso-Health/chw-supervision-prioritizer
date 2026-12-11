@@ -163,6 +163,15 @@ async def test_a_configuration_that_breaks_the_config_rules_is_invalid() -> None
         await provider(FakeCatalog(body=envelope(broken))).active()
 
 
+async def test_a_configuration_that_reuses_a_slot_is_invalid_and_never_served() -> None:
+    first = CONFIGURATION["components"][0]
+    reused = CONFIGURATION | {"components": [first, first | {"criterion": "coverage_bis"}]}
+    with pytest.raises(InvalidConfig) as caught:
+        await provider(FakeCatalog(body=envelope(reused))).active()
+
+    assert any("duplicate slot 'i1'" in e for e in caught.value.errors)
+
+
 @pytest.mark.parametrize("status", [401, 403])
 async def test_a_refused_credential_is_unavailable_and_never_shows_the_key(status: int) -> None:
     catalog = FakeCatalog(status, {"code": "FORBIDDEN", "message": "no"})

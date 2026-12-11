@@ -2,12 +2,11 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
+from apps.api.contract import load_schema
 from apps.api.dependencies import ContainerDep
 from apps.api.version import API_VERSION
 
 router = APIRouter(tags=["catalog"])
-
-CONFIGURATION_SCHEMA = "urn:data-catalog:ai-system-configuration:1"
 
 
 def _base_url(container: ContainerDep, request: Request) -> str:
@@ -34,6 +33,6 @@ async def manifest(request: Request, container: ContainerDep) -> dict[str, Any]:
                 "output": "json",
                 "credential_header": container.settings.trial_credential_header,
             },
-            "configuration": {"schema": CONFIGURATION_SCHEMA},
+            "configuration": load_schema("ai_system_configuration"),
         },
     }
