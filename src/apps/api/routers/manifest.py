@@ -7,9 +7,7 @@ from apps.api.version import API_VERSION
 
 router = APIRouter(tags=["catalog"])
 
-PROMPT_REASON = (
-    "deterministic tool; configuration governed via the catalog's signed configuration field"
-)
+CONFIGURATION_SCHEMA = "urn:data-catalog:ai-system-configuration:1"
 
 
 def _base_url(container: ContainerDep, request: Request) -> str:
@@ -36,6 +34,6 @@ async def manifest(request: Request, container: ContainerDep) -> dict[str, Any]:
                 "output": "json",
                 "credential_header": container.settings.trial_credential_header,
             },
-            "prompt": {"mode": "none", "reason": PROMPT_REASON},
+            "configuration": {"schema": CONFIGURATION_SCHEMA},
         },
     }

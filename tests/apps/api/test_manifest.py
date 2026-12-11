@@ -6,7 +6,7 @@ from tests.apps.api.support import client
 PATH = "/.well-known/ai-system-manifest.json"
 
 
-async def test_the_manifest_is_public_and_declares_the_trial() -> None:
+async def test_the_manifest_is_public_and_declares_the_trial_and_the_configuration() -> None:
     settings = Settings(
         public_base_url="https://prioritizer.example.org",
         trial_credential=SecretStr("super-secret-value"),
@@ -25,13 +25,10 @@ async def test_the_manifest_is_public_and_declares_the_trial() -> None:
         "output": "json",
         "credential_header": "X-Api-Key",
     }
-    assert manifest["capabilities"]["prompt"] == {
-        "mode": "none",
-        "reason": (
-            "deterministic tool; configuration governed via the catalog's"
-            " signed configuration field"
-        ),
+    assert manifest["capabilities"]["configuration"] == {
+        "schema": "urn:data-catalog:ai-system-configuration:1"
     }
+    assert set(manifest["capabilities"]) == {"trial", "configuration"}
     assert "super-secret-value" not in response.text
 
 
@@ -41,3 +38,12 @@ async def test_without_a_public_base_url_the_endpoint_uses_the_request_host() ->
 
     trial = response.json()["capabilities"]["trial"]
     assert trial["endpoint"] == "https://svc.run.app/v1/prioritize"
+
+
+async def test_the_manifest_declares_neither_a_prompt_nor_own_instructions() -> None:
+    async with client() as http:
+        response = await http.get(PATH)
+
+    capabilities = response.json()["capabilities"]
+    assert "prompt" not in capabilities
+    assert "own_instructions" not in capabilities

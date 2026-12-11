@@ -285,11 +285,15 @@ The service registers as an **external AI system**:
     "capabilities": {
       "trial": {"endpoint": "https://<host>/v1/prioritize", "input": "free_text",
                 "output": "json", "credential_header": "X-Api-Key"},
-      "prompt": {"mode": "none",
-                 "reason": "deterministic tool; configuration governed via the catalog's signed configuration field"}
+      "configuration": {"schema": "urn:data-catalog:ai-system-configuration:1"}
     }
   }
   ```
+
+  The catalog treats the manifest as authoritative on each pull and drops any capability it
+  stops naming, so it declares the full set: `trial` and `configuration` (the signed
+  `configuration` field this service reads). It declares no prompt and no own-instructions
+  capability: the service governs no prompt.
 
 - a static credential in `X-Api-Key`, checked by the service itself in constant time (the
   platform allows unauthenticated invocation).
